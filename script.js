@@ -2959,7 +2959,23 @@ const MORE_LESS_CATEGORIES = {
         })
     },
 
-    // 2. ŚREDNIA BIEGOWA (zawsze 3 miejsca po przecinku)
+    // 2. PUNKTY W GRAND PRIX
+    sgp_points: {
+        id: 'sgp_points',
+        title: 'Punkty w sezonie SGP',
+        badge: 'PUNKTY SGP',
+        formatValue: (val) => `${Math.round(val)} pkt`,
+        dataSource: () => sgpStats,
+        mapItem: (item) => ({
+            key: `sgp_${item.name}_${item.sezon}`,
+            title: item.name,
+            subtitle: `Sezon SGP ${item.sezon}`,
+            value: item.punkty,
+            icon: '🏆'
+        })
+    },
+
+    // 3. ŚREDNIA BIEGOWA (zawsze 3 miejsca po przecinku)
     player_average: {
         id: 'player_average',
         title: 'Średnia biegowa w sezonie',
@@ -2975,7 +2991,7 @@ const MORE_LESS_CATEGORIES = {
         })
     },
 
-    // 3. FREKWENCJA (zawsze jako INT)
+    // 4. FREKWENCJA (zawsze jako INT)
     attendance_avg: {
         id: 'attendance_avg',
         title: 'Średnia frekwencja na meczu',
@@ -3029,10 +3045,12 @@ const ML_DAILY_TOTAL_ROUNDS = 14;
 // Generator sekwencji 14 rund dla Daily Mix
 function generateMixSequence() {
     return [
-        // Rundy 1 - 5: Punkty zawodników
-        'player_points', 'player_points', 'player_points', 'player_points', 'player_points',
-        // Rundy 6 - 10: Średnia biegowa
-        'player_average', 'player_average', 'player_average', 'player_average', 'player_average',
+        // Rundy 1 - 4: Punkty zawodników
+        'player_points', 'player_points', 'player_points', 'player_points',
+        // Rundy 5 - 8: Średnia biegowa
+        'player_average', 'player_average', 'player_average', 'player_average',
+        // Rundy 9 - 10: Punkty w SGP
+        'sgp_points', 'sgp_points',
         // Rundy 11 - 12: Średnia frekwencja stadionowa
         'attendance_avg', 'attendance_avg',
         // Rundy 13 - 14: Procentowe zapełnienie stadionu
@@ -3094,15 +3112,15 @@ function resolveRiderImageSrc(player) {
 const ML_STAGES = [
     { id: 'player_points', name: 'Punkty w sezonie', icon: '🏍️' },
     { id: 'player_average', name: 'Średnia biegowa', icon: '📈' },
+    { id: 'sgp_points', name: 'Punkty w SGP', icon: '🏆' },
     { id: 'attendance_avg', name: 'Średnia frekwencja', icon: '🏟️' },
     { id: 'attendance_pct', name: 'Procent zapełnienia', icon: '📊' }
 ];
 
 function getCurrentStageIndex() {
-    if (mlGame.currentRoundIndex < 5) return 0;
-    if (mlGame.currentRoundIndex < 10) return 1;
-    if (mlGame.currentRoundIndex < 12) return 2;
-    return 3;
+    const catId = mlGame.roundSequence[mlGame.currentRoundIndex];
+    const stageIndex = ML_STAGES.findIndex(stage => stage.id === catId);
+    return stageIndex >= 0 ? stageIndex : 0;
 }
 
 function renderCategoryTracker() {
@@ -3183,16 +3201,27 @@ function generateDailyMoreLessRounds(dayNumber) {
         return seed / 233280;
     }
 
-    const sequence = [
-        // Rundy 1-5: Punkty
-        'player_points', 'player_points', 'player_points', 'player_points', 'player_points',
-        // Rundy 6-10: Średnia biegowa
-        'player_average', 'player_average', 'player_average', 'player_average', 'player_average',
-        // Rundy 11-12: Średnia frekwencja stadionowa
-        'attendance_avg', 'attendance_avg',
-        // Rundy 13-14: Procentowe zapełnienie stadionu
-        'attendance_pct', 'attendance_pct'
-    ];
+    const includesSgp = seed >= 30; // 22.11.2026 - pierwszy dzień z kategorią SGP
+    const sequence = includesSgp
+        ? [
+            // Rundy 1-4: Punkty
+            'player_points', 'player_points', 'player_points', 'player_points',
+            // Rundy 5-8: Średnia biegowa
+            'player_average', 'player_average', 'player_average', 'player_average',
+            // Rundy 9-10: Punkty w SGP
+            'sgp_points', 'sgp_points',
+            // Rundy 11-12: Średnia frekwencja stadionowa
+            'attendance_avg', 'attendance_avg',
+            // Rundy 13-14: Procentowe zapełnienie stadionu
+            'attendance_pct', 'attendance_pct'
+        ]
+        : [
+            // Historia: dzienne rundy przed 22.11
+            'player_points', 'player_points', 'player_points', 'player_points', 'player_points',
+            'player_average', 'player_average', 'player_average', 'player_average', 'player_average',
+            'attendance_avg', 'attendance_avg',
+            'attendance_pct', 'attendance_pct'
+        ];
 
     const usedKeys = new Set();
     const rounds = [];
@@ -3246,7 +3275,7 @@ function startMoreLess(categoryMode = 'daily') {
         return;
     }
 
-    if (typeof seasonalPlayerStats === 'undefined' || typeof attendanceStats === 'undefined') {
+    if (typeof seasonalPlayerStats === 'undefined' || typeof attendanceStats === 'undefined' || typeof sgpStats === 'undefined') {
         showToast("Baza statystyk nie została znaleziona!", "error");
         return;
     }
@@ -3265,7 +3294,7 @@ function startMoreLess(categoryMode = 'daily') {
         sequence = generated.sequence;
         precalculatedRounds = generated.rounds;
     } else if (categoryMode === 'riders') {
-        sequence = ['player_points', 'player_points', 'player_average', 'player_average', 'player_points'];
+        sequence = ['player_points', 'player_points', 'player_average', 'player_average', 'sgp_points'];
     } else if (categoryMode === 'attendance') {
         sequence = ['attendance_avg', 'attendance_avg', 'attendance_pct', 'attendance_pct'];
     } else {
