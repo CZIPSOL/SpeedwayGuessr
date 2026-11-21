@@ -7600,7 +7600,8 @@ window.claimMission = function(type, index) {
 
 const SHOP_DB = {
     backgrounds: [
-        { id: 'rank-bg-swieta', name: 'Zimowe Świąteczne Tło ❄️', desc: 'Magiczny lodowy blask z zimowymi gwiazdami w rankingu (Event Świąt)!', price: 0, isEvent: true },
+        { id: 'rank-bg-sadurski', nameKey: 'shop_bg_sadurski_name', descKey: 'shop_bg_sadurski_desc', price: 1000 },
+        { id: 'rank-bg-parnitskyi', nameKey: 'shop_bg_parnitskyi_name', descKey: 'shop_bg_parnitskyi_desc', price: 1000 },
         { id: 'rank-bg-gold', nameKey: 'shop_bg_gold_name', descKey: 'shop_bg_gold_desc', price: 5000 },
         { id: 'rank-bg-ocean', nameKey: 'shop_bg_ocean_name', descKey: 'shop_bg_ocean_desc', price: 10000 },
         { id: 'rank-bg-bubbles', nameKey: 'shop_bg_bubbles_name', descKey: 'shop_bg_bubbles_desc', price: 10000 },
@@ -7609,8 +7610,7 @@ const SHOP_DB = {
         { id: 'rank-bg-hearts', nameKey: 'shop_bg_hearts_name', descKey: 'shop_bg_hearts_desc', price: 15000 },
         { id: 'rank-bg-lightning', nameKey: 'shop_bg_lightning_name', descKey: 'shop_bg_lightning_desc', price: 25000 },
         { id: 'rank-bg-fire', nameKey: 'shop_bg_fire_name', descKey: 'shop_bg_fire_desc', price: 50000 },
-        { id: 'rank-bg-sadurski', nameKey: 'shop_bg_sadurski_name', descKey: 'shop_bg_sadurski_desc', price: 1000 },
-        { id: 'rank-bg-parnitskyi', nameKey: 'shop_bg_parnitskyi_name', descKey: 'shop_bg_parnitskyi_desc', price: 1000 }
+        { id: 'rank-bg-swieta', name: 'Zimowe Świąteczne Tło ❄️', desc: 'Magiczny lodowy blask z zimowymi gwiazdami w rankingu (Event Świąt)!', price: 0, isEvent: true },
     ],
     nicks: [
         { id: 'nick-effect-ice', nameKey: 'shop_nick_ice_name', descKey: 'shop_nick_ice_desc', price: 2000 },
