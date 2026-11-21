@@ -7610,7 +7610,7 @@ const SHOP_DB = {
         { id: 'rank-bg-lightning', nameKey: 'shop_bg_lightning_name', descKey: 'shop_bg_lightning_desc', price: 25000 },
         { id: 'rank-bg-fire', nameKey: 'shop_bg_fire_name', descKey: 'shop_bg_fire_desc', price: 50000 },
         { id: 'rank-bg-sadurski', nameKey: 'shop_bg_sadurski_name', descKey: 'shop_bg_sadurski_desc', price: 1000 },
-        { id: 'rank-bg-parnitskyi', nameKey: 'shop_bg_parnitskyi_name', descKey: 'shop_bg_parnitskyi_desc', price: 1000, adminOnly: true }
+        { id: 'rank-bg-parnitskyi', nameKey: 'shop_bg_parnitskyi_name', descKey: 'shop_bg_parnitskyi_desc', price: 1000 }
     ],
     nicks: [
         { id: 'nick-effect-ice', nameKey: 'shop_nick_ice_name', descKey: 'shop_nick_ice_desc', price: 2000 },
