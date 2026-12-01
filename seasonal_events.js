@@ -145,18 +145,7 @@
         init: function () {
             this.ensureUserSeasonalStats();
             const currentDetectedEvent = detectCurrentEvent();
-            let savedSetting = localStorage.getItem('speedwaySeasonalEvent');
-
-            // Auto: jeśli dziś nie ma aktywnego sezonu, wyłączamy event samoczynnie.
-            // To zapobiega "zawieszaniu" poprzedniego eventu w listopadzie i poza okresem sezonu.
-            if (!savedSetting || savedSetting === 'auto' || savedSetting === 'hallowee' || savedSetting === 'halloween') {
-                savedSetting = currentDetectedEvent;
-            } else if (savedSetting !== 'none' && currentDetectedEvent === 'none') {
-                savedSetting = 'none';
-            }
-
-            localStorage.setItem('speedwaySeasonalEvent', savedSetting);
-            this.applyEvent(savedSetting, false);
+            this.applyEvent(currentDetectedEvent, false);
             this.setupScreenWatcher();
         },
 
