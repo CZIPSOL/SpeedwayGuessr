@@ -178,10 +178,13 @@ let userStats = {
 let playerNickname = normalizeStoredNick(localStorage.getItem('speedwayNickname')) || null;
 window.hasUpdatedLeague = false; 
 
-let playerId = localStorage.getItem('speedwayUserId');
+let playerId = localStorage.getItem('speedwayGuestId');
 if (!playerId) {
-    playerId = 'guest_' + Math.random().toString(36).substr(2, 9);
-    localStorage.setItem('speedwayUserId', playerId);
+    const previousPlayerId = localStorage.getItem('speedwayUserId');
+    playerId = previousPlayerId && previousPlayerId.startsWith('guest_')
+        ? previousPlayerId
+        : 'guest_' + Math.random().toString(36).substr(2, 9);
+    localStorage.setItem('speedwayGuestId', playerId);
 }
 
 // Konfiguracja własnych pokoi Clash
@@ -507,6 +510,12 @@ auth.onAuthStateChanged(async (user) => {
 
         syncStatsFromFirebase();
     } else {
+        playerId = localStorage.getItem('speedwayGuestId');
+        if (!playerId) {
+            playerId = 'guest_' + Math.random().toString(36).substr(2, 9);
+            localStorage.setItem('speedwayGuestId', playerId);
+        }
+        localStorage.setItem('speedwayUserId', playerId);
         applyAdminState(false);
         updateAuthUI(null);
     }
