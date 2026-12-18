@@ -7704,24 +7704,39 @@ const CLUB_HEX = {
 };
 const CLUB_COLORS = [
     // PGE Ekstraliga
-    { id: 'lublin',      club: 'Motor Lublin',          colors: ['yellow', 'white', 'blue'] },
-    { id: 'wroclaw',     club: 'Sparta Wrocław',        colors: ['red', 'yellow'] },
-    { id: 'torun',       club: 'Apator Toruń',          colors: ['blue', 'white', 'red'] },
-    { id: 'gorzow',      club: 'Stal Gorzów',           colors: ['blue', 'white'] },
-    { id: 'czestochowa', club: 'Włókniarz Częstochowa', colors: ['white', 'green'] },
-    { id: 'grudziadz',   club: 'GKM Grudziądz',         colors: ['red', 'white'] },
-    { id: 'zielonagora', club: 'Falubaz Zielona Góra',  colors: ['white', 'green'] },
-    { id: 'leszno',      club: 'Unia Leszno',           colors: ['white', 'blue'] },
+    { id: 'lublin',         club: 'Motor Lublin',          colors: ['yellow', 'white', 'blue'] },
+    { id: 'wroclaw',        club: 'Sparta Wrocław',        colors: ['yellow', 'red'] },
+    { id: 'torun',          club: 'Apator Toruń',          colors: ['yellow', 'blue', 'white'] },
+    { id: 'gorzow',         club: 'Stal Gorzów',           colors: ['yellow', 'blue'] },
+    { id: 'czestochowa',    club: 'Włókniarz Częstochowa', colors: ['white', 'green'] },
+    { id: 'grudziadz',      club: 'GKM Grudziądz',         colors: ['yellow', 'blue'] },
+    { id: 'zielonagora',    club: 'Falubaz Zielona Góra',  colors: ['yellow', 'white', 'green'] },
+    { id: 'leszno',         club: 'Unia Leszno',           colors: ['white', 'blue'] },
+
     // Metalkas 2. Ekstraliga
-    { id: 'bydgoszcz',   club: 'Polonia Bydgoszcz',     colors: ['white', 'red'] },
-    { id: 'ostrow',      club: 'Ostrovia Ostrów',       colors: ['blue', 'white'] },
-    { id: 'krosno',      club: 'Wilki Krosno',          colors: ['black', 'yellow'] },
-    { id: 'poznan',      club: 'PSŻ Poznań',            colors: ['red', 'white'] },
-    { id: 'rzeszow',     club: 'Stal Rzeszów',          colors: ['blue', 'white'] },
-    { id: 'lodz',        club: 'Orzeł Łódź',            colors: ['white', 'red', 'blue'] },
-    { id: 'rybnik',      club: 'ROW Rybnik',            colors: ['red', 'black'] },
-    { id: 'pila',        club: 'Polonia Piła',          colors: ['white', 'blue', 'red'] }
+    { id: 'bydgoszcz',      club: 'Polonia Bydgoszcz',     colors: ['white', 'red'] },
+    { id: 'ostrow',         club: 'Ostrovia Ostrów',       colors: ['white', 'red', 'white', 'red'] },
+    { id: 'krosno',         club: 'Wilki Krosno',          colors: ['red', 'black', 'grey'] },
+    { id: 'poznan',         club: 'PSŻ Poznań',            colors: ['yellow', 'black'] },
+    { id: 'rzeszow',        club: 'Stal Rzeszów',          colors: ['white', 'blue'] },
+    { id: 'lodz',           club: 'Orzeł Łódź',            colors: ['white', 'blue'] },
+    { id: 'rybnik',         club: 'ROW Rybnik',            colors: ['green', 'black'] },
+    { id: 'pila',           club: 'Polonia Piła',          colors: ['yellow', 'red', 'green'] },
+
+    // Krajowa Liga Żużlowa (KLŻ)
+    { id: 'gdansk',         club: 'Wybrzeże Gdańsk',       colors: ['red', 'white', 'blue'] },
+    { id: 'gniezno',        club: 'Start Gniezno',         colors: ['red', 'black'] },
+    { id: 'daugavpils',     club: 'Lokomotiv Daugavpils',  colors: ['red', 'white'] },
+    { id: 'landshut',       club: 'Landshut Devils',       colors: ['red', 'white'] },
+    { id: 'opole',          club: 'Kolejarz Opole',        colors: ['white', 'blue', 'red'] },
+    { id: 'krakow',         club: 'Speedway Kraków',       colors: ['white', 'black'] },
+    { id: 'swietochlowice', club: 'Śląsk Świętochłowice',  colors: ['white', 'blue'] },
+
+    // Pozostałe / historyczne
+    { id: 'tarnow',         club: 'Unia Tarnów',           colors: ['white', 'blue'] },
+    { id: 'rawicz',         club: 'Kolejarz Rawicz',       colors: ['yellow', 'green'] }
 ];
+
 // przymiotniki polskie: "Biało-Niebieskie" (przedrostek dla wszystkich oprócz ostatniego, końcówka dla ostatniego)
 const CLUB_COLOR_PL = {
     white: ['Biało', 'Białe'], blue: ['Niebiesko', 'Niebieskie'], navy: ['Granatowo', 'Granatowe'], red: ['Czerwono', 'Czerwone'],
