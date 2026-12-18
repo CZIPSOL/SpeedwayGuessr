@@ -922,7 +922,7 @@ body {
 }
 input { padding: 15px 25px; font-size: 16px; width: 100%; border-radius: 14px; border: 2px solid var(--border-color); background: var(--input-bg); color: var(--text-main); outline: none; transition: 0.3s; box-sizing: border-box;}
 input::placeholder { color: var(--text-dim); }
-button:not(.icon-btn):not(.icon-btn-small):not(.ml-calendar-btn):not(.footer-btn-badge):not(.btn-close):not(.btn-danger):not(.settings-tab-btn):not(.ml-btn):not(.splash-enter-btn):not(.menu-btn-half):not(.seasonal-action-btn):not(.halloween-btn):not(.advent-btn):not(.winter-calendar-btn):not(.seasonal-claim-button):not(.festive-item) { padding: 15px 30px; background: var(--accent); color: #000; border: none; border-radius: 14px; cursor: pointer; font-weight: 900; text-transform: uppercase; z-index: 2;}
+button:not(.icon-btn):not(.icon-btn-small):not(.ml-calendar-btn):not(.footer-btn-badge):not(.btn-close):not(.btn-danger):not(.settings-tab-btn):not(.ml-btn):not(.splash-enter-btn):not(.menu-btn-half):not(.seasonal-action-btn):not(.halloween-btn):not(.advent-btn):not(.winter-calendar-btn):not(.seasonal-claim-button):not(.festive-item):not(.shop-sub-btn):not([class*="typer-"]) { padding: 15px 30px; background: var(--accent); color: #000; border: none; border-radius: 14px; cursor: pointer; font-weight: 900; text-transform: uppercase; z-index: 2;}
 
 /* --- PRZYCISKI BOCZNE (POWER-UPY) --- */
 .hint-btn, .giveup-btn {
@@ -5077,3 +5077,130 @@ body.seasonal-advent .menu-discord-btn {
 .prestige-btn { background: linear-gradient(135deg, #ffcc33, #ff9a1a); color: #1a1200; border: none; border-radius: 10px; padding: 7px 12px; font-size: 12px; font-weight: 900; cursor: pointer; letter-spacing: 0.3px; box-shadow: 0 0 14px rgba(255, 180, 40, 0.5); animation: prestigePulse 1.8s ease-in-out infinite; }
 @keyframes prestigePulse { 0%, 100% { box-shadow: 0 0 8px rgba(255, 180, 40, 0.35); } 50% { box-shadow: 0 0 18px rgba(255, 190, 60, 0.85); } }
 @media (prefers-reduced-motion: reduce) { .prestige-btn { animation: none; } }
+
+/* Sklep: rozwijane podkategorie teł */
+.shop-submenu { flex-direction: column; gap: 4px; margin: -2px 0 6px 14px; padding-left: 10px; border-left: 2px solid rgba(255, 255, 255, 0.14); }
+.shop-sub-btn { background: transparent; border: none; text-align: left; color: var(--text-dim); font-size: 12px; font-weight: 800; padding: 6px 10px; border-radius: 8px; cursor: pointer; letter-spacing: 0.3px; }
+.shop-sub-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
+.shop-sub-btn.active { color: var(--accent); background: rgba(241, 196, 15, 0.1); }
+@media (max-width: 768px) { .shop-submenu { flex-direction: row; flex-wrap: wrap; margin: 4px 0 6px 0; padding-left: 0; border-left: none; } }
+
+/* ================= TYPER ================= */
+.typer-overlay { position: fixed; inset: 0; background: rgba(5, 8, 14, 0.78); z-index: 99990; display: none; align-items: center; justify-content: center; padding: 14px; backdrop-filter: blur(3px); }
+.typer-overlay.open { display: flex; }
+.typer-modal { width: 100%; max-width: 560px; max-height: 92vh; display: flex; flex-direction: column; background: linear-gradient(160deg, #1d2230, #141823); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 18px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6); overflow: hidden; }
+.typer-header { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+.typer-header h2 { flex: 1; margin: 0; font-size: 18px; font-style: italic; color: var(--accent); letter-spacing: 0.5px; }
+.typer-back, .typer-close { background: rgba(255, 255, 255, 0.08); border: none; color: #fff; width: 36px; height: 36px; border-radius: 10px; font-size: 16px; cursor: pointer; }
+.typer-close:hover, .typer-back:hover { background: rgba(255, 255, 255, 0.16); }
+.typer-beta { font-size: 10px; background: #f39c12; color: #111; padding: 2px 7px; border-radius: 999px; font-style: normal; vertical-align: middle; }
+.typer-body { padding: 14px 16px 18px; overflow-y: auto; }
+.typer-loading, .typer-empty, .typer-error { text-align: center; color: var(--text-dim); padding: 26px 8px; }
+.typer-error { color: #ff6b6b; }
+.typer-score { text-align: center; font-size: 13px; color: var(--text-dim); margin-bottom: 12px; }
+.typer-score b { color: #00ff66; }
+.typer-menu-btn { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; margin-bottom: 10px; padding: 14px 16px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 14px; color: #fff; cursor: pointer; transition: 0.15s; }
+.typer-menu-btn:hover { background: rgba(241, 196, 15, 0.1); border-color: rgba(241, 196, 15, 0.5); transform: translateY(-1px); }
+.typer-menu-btn .ico { font-size: 26px; }
+.typer-menu-btn b { display: block; font-size: 15px; letter-spacing: 0.4px; }
+.typer-menu-btn small { display: block; margin-top: 2px; font-size: 11px; color: var(--text-dim); font-weight: 600; }
+.typer-menu-btn.admin { border-color: rgba(243, 156, 18, 0.5); }
+.typer-info { font-size: 13px; line-height: 1.5; margin-bottom: 10px; color: #dfe6f0; }
+.typer-info b { color: var(--accent); }
+.typer-hint { font-size: 12px; color: var(--text-dim); margin-bottom: 8px; }
+.typer-league { margin-bottom: 16px; }
+.typer-league h3 { margin: 0 0 8px; font-size: 14px; color: var(--accent); letter-spacing: 0.4px; }
+.typer-sortable { list-style: none; margin: 0; padding: 0; }
+.typer-sortable li { display: flex; align-items: center; gap: 10px; padding: 9px 10px; margin-bottom: 5px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 10px; user-select: none; }
+.typer-sortable li.dragging { background: rgba(241, 196, 15, 0.18); border-color: var(--accent); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); }
+.typer-pos { width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: rgba(241, 196, 15, 0.16); color: var(--accent); font-weight: 900; font-size: 12px; flex: 0 0 auto; }
+.typer-name { flex: 1; font-weight: 700; font-size: 14px; }
+.typer-handle { cursor: grab; font-size: 20px; color: var(--text-dim); padding: 0 6px; touch-action: none; }
+.typer-sortable.locked .typer-handle { display: none; }
+.typer-moves { display: inline-flex; gap: 3px; }
+.typer-move { background: rgba(255, 255, 255, 0.08); border: none; color: #fff; width: 26px; height: 26px; border-radius: 6px; font-size: 11px; cursor: pointer; }
+.typer-real { font-size: 11px; font-weight: 900; padding: 3px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); }
+.typer-real.ok { background: rgba(0, 255, 102, 0.2); color: #00ff66; }
+.typer-real.near { background: rgba(241, 196, 15, 0.2); color: var(--accent); }
+.typer-real.bad { background: rgba(255, 90, 90, 0.2); color: #ff6b6b; }
+.typer-save { display: block; width: 100%; margin-top: 12px; padding: 12px; border: none; border-radius: 12px; font-weight: 900; font-size: 13px; letter-spacing: 0.5px; background: linear-gradient(135deg, #ffcc33, #ff9a1a); color: #1a1200; cursor: pointer; }
+.typer-save:disabled { opacity: 0.6; cursor: wait; }
+.typer-small { background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.2); color: #fff; border-radius: 8px; padding: 8px 12px; font-size: 12px; font-weight: 800; cursor: pointer; }
+.typer-small.danger { border-color: rgba(255, 90, 90, 0.6); color: #ff8080; }
+.typer-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.typer-tab { background: rgba(255, 255, 255, 0.07); border: 1px solid transparent; color: var(--text-dim); border-radius: 999px; padding: 7px 14px; font-size: 12px; font-weight: 800; cursor: pointer; }
+.typer-tab.active { color: var(--accent); border-color: rgba(241, 196, 15, 0.6); background: rgba(241, 196, 15, 0.1); }
+.typer-round-card { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; width: 100%; text-align: left; margin-bottom: 8px; padding: 12px 14px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 12px; color: #fff; cursor: pointer; }
+.typer-round-card.open { border-left: 4px solid #00ff66; }
+.typer-round-card.closed { border-left: 4px solid #777; }
+.typer-round-card span { font-size: 12px; font-weight: 800; color: var(--accent); text-align: right; }
+.typer-round-card small { grid-column: 1 / -1; color: var(--text-dim); font-size: 11px; }
+.typer-match { padding: 10px 12px; margin-bottom: 8px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 12px; }
+.typer-teams { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 800; font-size: 14px; }
+.typer-teams i { color: var(--text-dim); font-size: 11px; font-style: normal; }
+.typer-teams span { flex: 1; }
+.typer-teams span:last-child { text-align: right; }
+.typer-result { text-align: center; font-size: 12px; color: var(--text-dim); margin-top: 4px; font-weight: 800; }
+.typer-picks { display: flex; gap: 8px; justify-content: center; align-items: center; margin-top: 8px; }
+.typer-pick { width: 52px; height: 36px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.06); color: #fff; font-weight: 900; font-size: 15px; cursor: pointer; }
+.typer-pick.sel { background: linear-gradient(135deg, #ffcc33, #ff9a1a); color: #1a1200; border-color: transparent; }
+.typer-pick:disabled { cursor: default; opacity: 0.85; }
+.typer-mark { font-size: 18px; margin-left: 4px; }
+.typer-mark.ok { color: #00ff66; }
+.typer-mark.bad { color: #ff6b6b; }
+.typer-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.typer-table th { text-align: left; color: var(--text-dim); font-size: 11px; padding: 6px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.12); }
+.typer-table td { padding: 9px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+.typer-table td.nick { font-weight: 800; }
+.typer-table tr.me { background: rgba(241, 196, 15, 0.1); }
+.typer-admin { margin-bottom: 10px; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 12px; padding: 4px 12px 12px; background: rgba(255, 255, 255, 0.03); }
+.typer-admin summary { cursor: pointer; font-weight: 900; font-size: 13px; padding: 10px 0; color: var(--accent); }
+.typer-admin label { display: block; font-size: 11px; font-weight: 800; color: var(--text-dim); margin: 8px 0 0; }
+.typer-admin input[type="text"], .typer-admin input:not([type]), .typer-admin input[type="number"], .typer-admin input[type="datetime-local"], .typer-admin select, .typer-admin textarea { width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px 10px; background: rgba(0, 0, 0, 0.35); color: #fff; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 8px; font-size: 13px; font-family: inherit; }
+.typer-row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin-top: 6px; }
+.typer-row > label { flex: 1; min-width: 120px; }
+.typer-check { display: flex !important; align-items: center; gap: 6px; font-size: 12px !important; }
+.typer-check input { width: auto !important; margin: 0 !important; }
+.typer-res { display: grid; grid-template-columns: 1fr 56px 14px 56px 1fr; gap: 6px; align-items: center; margin-top: 8px; font-size: 12px; font-weight: 800; }
+.typer-res span:last-child { text-align: right; }
+.typer-res input { margin-top: 0 !important; text-align: center; }
+#adminOverviewOut { font-size: 12px; color: var(--text-dim); white-space: pre-wrap; }
+
+/* Typer: nowa mechanika (wyniki, liderzy, pytanie, regulamin, ranking) */
+.typer-prize { text-align: center; font-size: 13px; padding: 10px 12px; margin-bottom: 8px; border-radius: 12px; background: rgba(241, 196, 15, 0.1); border: 1px solid rgba(241, 196, 15, 0.4); color: #ffe9a0; }
+.typer-prize b { color: var(--accent); font-size: 16px; }
+.typer-prize small { color: var(--text-dim); }
+.typer-short { min-width: 38px; text-align: center; font-weight: 900; font-size: 11px; color: var(--accent); background: rgba(241, 196, 15, 0.1); border-radius: 6px; padding: 3px 5px; }
+.typer-warn { font-size: 12px; font-weight: 700; color: #ffb347; background: rgba(255, 140, 0, 0.12); border: 1px solid rgba(255, 140, 0, 0.45); border-radius: 8px; padding: 6px 10px; margin-bottom: 8px; }
+.typer-league h3 small { font-size: 10px; color: var(--text-dim); font-weight: 600; }
+.typer-teams span { display: flex; flex-direction: column; }
+.typer-teams span:last-child { align-items: flex-end; }
+.typer-teams small { font-size: 10px; color: var(--text-dim); font-weight: 600; }
+.typer-scoreinputs { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 10px 0 6px; }
+.typer-scoreinputs input { width: 74px; text-align: center; font-size: 20px; font-weight: 900; padding: 8px 4px; background: rgba(0, 0, 0, 0.35); color: #fff; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 10px; }
+.typer-scoreinputs input:disabled { opacity: 0.8; }
+.typer-leaders { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+.typer-leaders label { font-size: 10px; font-weight: 800; color: var(--text-dim); }
+.typer-leaders select { width: 100%; box-sizing: border-box; margin-top: 3px; padding: 7px 6px; background: rgba(0, 0, 0, 0.35); color: #fff; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 8px; font-size: 12px; }
+.typer-question { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; padding: 8px 10px; background: rgba(255, 255, 255, 0.04); border-radius: 8px; font-size: 12px; font-weight: 700; }
+.typer-question .yn { display: flex; gap: 6px; }
+.typer-question .typer-pick { width: 52px; height: 32px; font-size: 12px; }
+.typer-actual { margin-top: 8px; font-size: 12px; color: #dfe6f0; text-align: center; }
+.typer-breakdown { margin-top: 6px; font-size: 12px; text-align: center; color: var(--text-dim); }
+.typer-breakdown .ok, .typer-info .ok { color: #00ff66; }
+.typer-breakdown .bad { color: #ff6b6b; }
+.typer-dim { opacity: 0.6; }
+.typer-table tr.admin td { color: #7d8594; font-style: italic; }
+.typer-table tr.admin td.nick { font-weight: 600; }
+.typer-rules { font-size: 12.5px; line-height: 1.55; color: #dfe6f0; }
+.typer-rules h3 { font-size: 15px; color: var(--accent); margin: 0 0 8px; }
+.typer-rules h4 { font-size: 13px; color: var(--accent); margin: 14px 0 4px; }
+.typer-rules p { margin: 0 0 6px; }
+.typer-accept { margin-top: 14px; font-size: 12px !important; color: #fff !important; }
+.typer-mrow { margin-top: 10px; padding: 8px 10px; border: 1px dashed rgba(255, 255, 255, 0.2); border-radius: 10px; }
+.typer-resline { display: grid; grid-template-columns: 1fr 56px 14px 56px 1fr; gap: 6px; align-items: center; font-size: 12px; font-weight: 800; }
+.typer-resline span:last-child { text-align: right; }
+.typer-resline input { margin-top: 0 !important; text-align: center; }
+.typer-resleaders { margin-top: 6px; font-size: 12px; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+.typer-res { padding: 8px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.08); display: block; grid-template-columns: none; }
+@media (max-width: 480px) { .typer-leaders { grid-template-columns: 1fr; } .typer-question { flex-direction: column; align-items: stretch; } }

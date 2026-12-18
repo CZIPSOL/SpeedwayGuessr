@@ -497,7 +497,9 @@ function closeUpdates() {
 
 auth.onAuthStateChanged(async (user) => {
     if (user) {
+        const guestIdBefore = (playerId && String(playerId).startsWith('guest_')) ? playerId : null;
         playerId = user.uid;
+        if (guestIdBefore) migrateGuestToAccount(guestIdBefore, user.uid);
         if (!playerNickname || playerNickname.startsWith('guest_') || playerNickname === "GoogleUser") {
             playerNickname = sanitizeNickInput(user.displayName || "Gracz").slice(0, 12) || "Gracz";
             localStorage.setItem('speedwayNickname', playerNickname);
@@ -602,7 +604,7 @@ async function claimGiveawayCoins() {
             userStats.coins = (Number(userStats.coins) || 0) + gained;
             userStats.giveawayCoinsClaimed = total;
             const last = notes.length ? notes[notes.length - 1] : null;
-            showToast(`Nagroda: +${gained} 🪙` + (last && last.text ? ` (${last.text})` : ''), "success");
+            showToast(t('rewardToast', { n: gained }) + (last && last.text ? ` (${last.text})` : ''), "success");
         }
     } catch (e) { console.warn('Nagrody:', e && e.message); }
 }
@@ -762,7 +764,7 @@ function updateDiscordButtonUI() {
 
     if (userStats.discordUsername) {
         // Jeśli konto połączone
-        btn.innerHTML = `<span style="font-size: 18px;">✅</span> POŁĄCZONO: ${escapeHTML(userStats.discordUsername)}`;
+        btn.innerHTML = `<span style="font-size: 18px;">✅</span> ${t('discordLinked')} ${escapeHTML(userStats.discordUsername)}`;
         btn.style.background = "rgba(46, 204, 113, 0.15)"; 
         btn.style.border = "1px solid #2ecc71";
         btn.style.color = "#2ecc71";
@@ -770,7 +772,7 @@ function updateDiscordButtonUI() {
         btn.onclick = () => { showToast("Konto Discord jest już połączone!", "normal"); };
     } else {
         // Jeśli konto nie połączone
-        btn.innerHTML = `<span style="font-size: 18px;">👾</span> POŁĄCZ Z DISCORDEM`;
+        btn.innerHTML = `<span style="font-size: 18px;">👾</span> ${t('linkDiscord')}`;
         btn.style.background = "#5865F2";
         btn.style.border = "none";
         btn.style.color = "white";
@@ -854,7 +856,7 @@ function openProfile() {
     document.getElementById('changeNickInput').value = playerNickname || "";
     
     ensureClubStat(userStats);
-    document.getElementById('currentClubDisplay').innerHTML = userStats.favoriteClub ? `KLUB: <b>${userStats.favoriteClub}</b>` : "WYBIERZ KLUB 🛡️";
+    document.getElementById('currentClubDisplay').innerHTML = userStats.favoriteClub ? `KLUB: <b>${userStats.favoriteClub}</b>` : t('chooseClub');
     
     // TUTAJ USUNĘLIŚMY renderAchievements(); !
     
@@ -906,12 +908,12 @@ function saveFavoriteClub(clubName) {
     
     // Aktualizujemy wyświetlacz w profilu i na karcie w Clashu na żywo
     const currentClubDisplay = document.getElementById('currentClubDisplay');
-    if (currentClubDisplay) currentClubDisplay.innerHTML = clubName ? `KLUB: <b>${escapeHTML(clubName)}</b>` : "WYBIERZ KLUB 🛡️";
+    if (currentClubDisplay) currentClubDisplay.innerHTML = clubName ? `KLUB: <b>${escapeHTML(clubName)}</b>` : t('chooseClub');
     
     const clashMenuNick = document.getElementById('clashMenuNick');
     if (clashMenuNick) clashMenuNick.innerHTML = (playerNickname || "GRACZ") + getMiniClubBadge(clubName);
     
-    showToast(clubName ? `Zapisano! Reprezentujesz: ${clubName}` : "Usunięto przynależność klubową", "success");
+    showToast(clubName ? `${t('toastSavedClub')} ${clubName}` : t('toastRemovedClub'), "success");
     closeClubSelectModal();
 }
 
@@ -998,7 +1000,7 @@ function checkAchievements() {
             userStats.achievements.push(id);
             userStats.achievementsDates[id] = nowStr;
             const ach = ACHIEVEMENTS_DB.find(a => a.id === id);
-            setTimeout(() => showToast(`🏆 Osiągnięcie: ${ach.title}!`, 'success'), 1000);
+            setTimeout(() => showToast(`${t('toastAchievement')} ${t('ach_title_' + ach.id)}!`, 'success'), 1000);
             unlockedAny = true;
         }
     });
@@ -1020,7 +1022,7 @@ function openAchievementsModal() {
     const pct = Math.round((unlockedCount / total) * 100);
 
     // Animacja paska postępu
-    document.getElementById('achProgressText').innerText = `ZDOBYTO ${unlockedCount} Z ${total} OSIĄGNIĘĆ`;
+    document.getElementById('achProgressText').innerText = t('achProgress', { n: unlockedCount, m: total });
     document.getElementById('achProgressPct').innerText = `(${pct}%)`;
     document.getElementById('achProgressBarFill').style.width = '0%';
     setTimeout(() => { document.getElementById('achProgressBarFill').style.width = `${pct}%`; }, 100);
@@ -1042,8 +1044,8 @@ function openAchievementsModal() {
             <div class="ach-row ${lockClass}">
                 <div class="ach-row-icon">${iconRender}</div>
                 <div class="ach-row-info">
-                    <span class="ach-row-title">${ach.title}</span>
-                    <span class="ach-row-desc">${ach.desc}</span>
+                    <span class="ach-row-title">${t('ach_title_' + ach.id)}</span>
+                    <span class="ach-row-desc">${t('ach_desc_' + ach.id)}</span>
                 </div>
                 <div class="ach-row-meta">
                     <span class="ach-row-date">${dateStr}</span>
@@ -1160,6 +1162,50 @@ function sanitizeNickInput(str) {
 }
 // Klasy CSS pochodzące z bazy wpuszczamy tylko jeśli wyglądają jak zwykła nazwa klasy
 // Własny wiersz w rankingu pokazujemy z aktualnie założonym wyglądem (nie czekamy na zapis w bazie)
+// Gracz, który zagrał jako gość, a potem zalogował się przez Google, miał w rankingu dwa wpisy z tym samym nickiem.
+// Pomijamy wpisy oznaczone jako przeniesione (migratedTo) oraz wpisy gości, jeśli to samo imię ma konto Google.
+function dedupeRankingRows(rows) {
+    const list = (rows || []).filter(r => !r.migratedTo);
+    const accountNicks = new Set(
+        list.filter(r => r.uid && !String(r.uid).startsWith('guest_')).map(r => String(normalizeStoredNick(r.nick) || '').toLowerCase())
+    );
+    return list.filter(r => !(r.uid && String(r.uid).startsWith('guest_') && accountNicks.has(String(normalizeStoredNick(r.nick) || '').toLowerCase())));
+}
+
+// Przy pierwszym logowaniu przez Google przenosimy wpisy gościa na konto (jeśli konto nie ma jeszcze wpisu)
+// i oznaczamy wpis gościa jako przeniesiony, żeby nie dublował się w rankingach.
+async function migrateGuestToAccount(guestId, uid) {
+    if (!guestId || !String(guestId).startsWith('guest_') || !uid) return;
+    const flagKey = 'speedwayGuestMigrated_' + guestId;
+    if (localStorage.getItem(flagKey)) return;
+    const mlToday = getDayNumberFromStart(MORE_LESS_START_DATE);
+    const collections = [
+        db.collection('rankings').doc(String(getDayNumberFromStart(DAILY_START_DATE))).collection('scores'),
+        db.collection('leaderboard_weekly').doc(getCurrentWeekStr()).collection('scores'),
+        db.collection('leaderboard_monthly').doc(getCurrentMonthStr()).collection('scores'),
+        db.collection('leaderboard_alltime').doc('global').collection('scores'),
+        db.collection('rankings_moreless').doc(String(mlToday)).collection('scores'),
+        mlPeriodCollection('weekly'), mlPeriodCollection('monthly'), mlPeriodCollection('alltime'),
+        db.collection('leaderboard_clash_beta'),
+        db.collection('leaderboard_timeattack')
+    ];
+    await Promise.all(collections.map(async (col) => {
+        try {
+            const guestRef = col.doc(guestId), accountRef = col.doc(uid);
+            const guestSnap = await guestRef.get();
+            if (!guestSnap.exists || guestSnap.data().migratedTo) return;
+            const accountSnap = await accountRef.get();
+            if (!accountSnap.exists) {
+                const data = { ...guestSnap.data() };
+                delete data.migratedTo;
+                await accountRef.set(data);          // konto dostaje wynik, który miał gość
+            }
+            await guestRef.update({ migratedTo: uid });   // wpis gościa znika z rankingów
+        } catch (e) { console.warn('Migracja wpisu gościa nieudana:', e && (e.code || e.message)); }
+    }));
+    localStorage.setItem(flagKey, '1');
+}
+
 function isMyRankingRow(row) {
     if (!row) return false;
     return row.uid ? row.uid === playerId : sameNick(row.nick);
@@ -1254,8 +1300,8 @@ function promptForNick(callback) {
 
 async function saveNick() {
     let input = document.getElementById('nickInput').value.trim();
-    if (input.length < 3) { alert("Nick musi mieć minimum 3 znaki!"); return; }
-    if (!isNickClean(input)) { alert("Ten nick narusza zasady. Wybierz inny."); document.getElementById('nickInput').value = ""; return; }
+    if (input.length < 3) { alert(t('alertNickLength')); return; }
+    if (!isNickClean(input)) { alert(t('alertNickRules')); document.getElementById('nickInput').value = ""; return; }
 
     let safeInput = sanitizeNickInput(input); 
     const btn = document.querySelector('#nickOverlay .btn-reset');
@@ -1277,15 +1323,15 @@ async function changeNickname() {
     const inputEl = document.getElementById('changeNickInput'); const btn = document.getElementById('btnChangeNick');
     let newNick = inputEl.value.trim();
 
-    if(newNick === playerNickname) { alert("To jest Twój obecny nick!"); return; }
-    if (newNick.length < 3) { alert("Nick musi mieć minimum 3 znaki!"); return; }
-    if (!isNickClean(newNick)) { alert("Ten nick narusza zasady. Wybierz inny."); inputEl.value = playerNickname || ""; return; }
+    if(newNick === playerNickname) { alert(t('alertNickSame')); return; }
+    if (newNick.length < 3) { alert(t('alertNickLength')); return; }
+    if (!isNickClean(newNick)) { alert(t('alertNickRules')); inputEl.value = playerNickname || ""; return; }
 
     let safeInput = sanitizeNickInput(newNick); 
     const originalText = btn.innerText; btn.innerText = "⏳"; btn.disabled = true;
 
     const taken = await isNickTaken(safeInput);
-    if (taken) { alert("Ten nick jest już zajęty! Wymyśl inny."); btn.innerText = originalText; btn.disabled = false; return; }
+    if (taken) { alert(t('alertNickTaken')); btn.innerText = originalText; btn.disabled = false; return; }
 
     playerNickname = safeInput; localStorage.setItem('speedwayNickname', playerNickname);
     alert("Twój nick został zmieniony! Będzie użyty do zapisania kolejnego wyniku.");
@@ -1418,6 +1464,7 @@ function setLang(lang) {
         renderCalendar();
     }
     if (typeof renderUpdates === 'function') renderUpdates();
+    if (typeof translateDomPhrases === 'function') translateDomPhrases();   // słownik fraz (teksty spoza data-i18n)
 
     const modeDisplay = document.getElementById('gameModeDisplay');
     if (modeDisplay) {
@@ -2094,17 +2141,20 @@ function registerDailyStreakWin() {
     st.lastDay = today;
     if (st.current > (Number(st.best) || 0)) st.best = st.current;
     const reached = DAILY_STREAK_BADGES.find(b => b.days === st.current);
-    if (reached) showToast(`${reached.icon} Seria Daily: ${st.current} dni! Odznaka: ${reached.name}`, "success");
-    else if (st.current > 1) showToast(`🔥 Seria Daily: ${st.current} dni z rzędu!`, "success");
+    if (reached) showToast(t('streakBadgeToast', { icon: reached.icon, n: st.current, badge: t('streakBadge' + reached.days) }), "success");
+    else if (st.current > 1) showToast(t('streakToast', { n: st.current }), "success");
 }
 function dailyStreakHtml(view) {
     if (!view || (!view.current && !view.best)) return '';
-    const word = view.current === 1 ? 'dzień' : 'dni';
-    let html = `<span class="daily-streak-pill">🔥 Seria: <b>${view.current}</b> ${word}`;
-    if (view.best > view.current) html += ` <span class="streak-best">(rekord ${view.best})</span>`;
+    const word = view.current === 1 ? t('streakDay') : t('streakDays');
+    let html = `<span class="daily-streak-pill">🔥 ${t('streakLabel')}: <b>${view.current}</b> ${word}`;
+    if (view.best > view.current) html += ` <span class="streak-best">(${t('streakRecord')} ${view.best})</span>`;
     if (view.doneToday) html += ' ✔';
     html += '</span>';
-    if (view.badge) html += `<span class="daily-streak-badge" title="${escapeHTML(view.badge.name)}">${view.badge.icon} ${escapeHTML(view.badge.name)}</span>`;
+    if (view.badge) {
+        const badgeName = escapeHTML(t('streakBadge' + view.badge.days));
+        html += `<span class="daily-streak-badge" title="${badgeName}">${view.badge.icon} ${badgeName}</span>`;
+    }
     return html;
 }
 // wstawia/aktualizuje blok z serią tuż za wskazanym elementem
@@ -2137,9 +2187,9 @@ function rankResetHtml(kind) {
     } else return '';
     const diff = Math.max(0, endMs - now.getTime());
     const d = Math.floor(diff / 86400000), h = Math.floor((diff % 86400000) / 3600000), m = Math.floor((diff % 3600000) / 60000);
-    const left = d > 0 ? `${d} d ${h} h` : (h > 0 ? `${h} h ${m} min` : `${m} min`);
-    let html = `⏳ Kończy się za <b>${left}</b>`;
-    if (kind === 'weekly') html += ` &nbsp;·&nbsp; Nagrody: 🥇 ${WEEKLY_REWARDS[0]} &nbsp;🥈 ${WEEKLY_REWARDS[1]} &nbsp;🥉 ${WEEKLY_REWARDS[2]} 🪙`;
+    const left = d > 0 ? `${d} ${t('unitDay')} ${h} ${t('unitHour')}` : (h > 0 ? `${h} ${t('unitHour')} ${m} ${t('unitMin')}` : `${m} ${t('unitMin')}`);
+    let html = `⏳ ${t('endsIn')} <b>${left}</b>`;
+    if (kind === 'weekly') html += ` &nbsp;·&nbsp; ${t('rewardsLabel')} 🥇 ${WEEKLY_REWARDS[0]} &nbsp;🥈 ${WEEKLY_REWARDS[1]} &nbsp;🥉 ${WEEKLY_REWARDS[2]} 🪙`;
     return html;
 }
 function setRankResetInfo(afterEl, id, kind) {
@@ -2305,7 +2355,7 @@ function clearGameBoard() {
 async function returnToMainMenu() {
     // Pytamy tylko jeśli gracz zaczął wpisywać i gra nie jest zakończona
     if (!hasWon && !hasLost && guessCount > 0) {
-        const conf = await appConfirm("Czy na pewno chcesz wrócić do menu? Zapiszemy Twój postęp w Daily, ale w trybie Endless stracisz tę grę.", { title: "Powrót do menu", danger: true, confirmText: "WRÓĆ DO MENU" });
+        const conf = await appConfirm(t('alertReturnConfirm'), { title: t('alertReturnTitle'), danger: true, confirmText: t('alertReturnBtn') });
         if (!conf) return;
     }
     window.location.reload();
@@ -2338,7 +2388,7 @@ function useHint() {
     document.getElementById('mysteryName').innerText = _getSafeHint(target.name, guessCount);
     
     updateMissionProgress('use_hint', 1); // ZALICZENIE MISJI
-    showToast("Użyto podpowiedzi!", "success");
+    showToast(t('toastHintUsed'), "success");
 }
 
 function resetBoardAndPlay() {
@@ -2591,7 +2641,7 @@ function renderTimeAttackHints(player) {
     if (headers) headers.style.display = 'grid';
     if (pathBox) pathBox.style.display = 'block';
     if (title) {
-        title.innerText = "KOGO SZUKAMY?";
+        title.innerText = t('whoAreWeLookingFor');
         title.style.color = "var(--accent)";
     }
 
@@ -2893,7 +2943,7 @@ async function loadGuessrSubRanking(type) {
         } else if (type === 'monthly') {
             snapshot = await db.collection("leaderboard_monthly").doc(getCurrentMonthStr()).collection("scores").orderBy("wins", "desc").limit(100).get();
         } else if (type === 'alltime') {
-            snapshot = await db.collection("leaderboard_alltime").doc("global").collection("scores").orderBy("wins", "desc").limit(100).get();
+            snapshot = await db.collection("leaderboard_alltime").doc("global").collection("scores").orderBy("wins", "desc").limit(500).get();
         }
 
         let scores = [];
@@ -2902,6 +2952,7 @@ async function loadGuessrSubRanking(type) {
             d.uid = doc.id; 
             scores.push(d); 
         });
+        scores = dedupeRankingRows(scores);
 
         scores.sort((a, b) => { 
             let winsA = a.won !== undefined ? a.won : (a.wins || 0); 
@@ -2910,10 +2961,10 @@ async function loadGuessrSubRanking(type) {
             if (a.guesses !== b.guesses) return a.guesses - b.guesses; 
             return (a.timestamp?.seconds || 0) - (b.timestamp?.seconds || 0); 
         });
-        scores = scores.slice(0, 20);
+        if (type !== 'alltime') scores = scores.slice(0, 20);   // w rankingu ogólnym pokazujemy wszystkich
 
-        let headerText = (type === 'daily') ? 'Rozwiązane' : 'Suma Wygranych';
-        thead.innerHTML = `<tr><th style="width:15%;">Poz.</th><th style="text-align:left; width:45%;">Nick</th><th style="width:20%;">${headerText}</th><th style="width:20%;">Próby</th></tr>`;
+        let headerText = (type === 'daily') ? t('colSolved') : t('rankTotalWins');
+        thead.innerHTML = `<tr><th style="width:15%;">${t('colPos')}</th><th style="text-align:left; width:45%;">${t('colNick')}</th><th style="width:20%;">${headerText}</th><th style="width:20%;">${t('colTries')}</th></tr>`;
 
         tbody.innerHTML = '';
         if (scores.length === 0) { 
@@ -3005,7 +3056,7 @@ const MORE_LESS_CATEGORIES = {
         id: 'attendance_avg',
         title: 'Średnia frekwencja na meczu',
         badge: 'FREKWENCJA',
-        formatValue: (val) => `${Math.round(val).toLocaleString('pl-PL')} widzów`,
+        formatValue: (val) => `${Math.round(val).toLocaleString('pl-PL')} ${t('viewersWord')}`,
         dataSource: () => attendanceStats,
         mapItem: (item) => ({
             key: `att_${item.club}_${item.sezon}`,
@@ -3037,32 +3088,32 @@ const MORE_LESS_CATEGORIES = {
         id: 'attendance_total',
         title: 'Łączna liczba kibiców w sezonie',
         badge: 'SUMA KIBICÓW',
-        formatValue: (val) => `${Math.round(val).toLocaleString('pl-PL')} kibiców`,
+        formatValue: (val) => `${Math.round(val).toLocaleString('pl-PL')} ${t('fansWord')}`,
         dataSource: () => attendanceStats,
         mapItem: (item) => ({
             key: `sum_${item.club}_${item.sezon}`,
             title: item.club,
-            subtitle: `Sezon ${item.sezon} (${item.mecze} meczów domowych)`,
+            subtitle: t('seasonHomeMatches', { s: item.sezon, m: item.mecze }),
             value: item.suma,
             icon: '👥'
         })
     }
 };
 
-const ML_DAILY_TOTAL_ROUNDS = 14;
+const ML_DAILY_TOTAL_ROUNDS = 18;
 
-// Generator sekwencji 14 rund dla Daily Mix
+// Generator sekwencji 18 rund dla Daily Mix
 function generateMixSequence() {
     return [
-        // Rundy 1 - 4: Punkty zawodników
-        'player_points', 'player_points', 'player_points', 'player_points',
-        // Rundy 5 - 8: Średnia biegowa
-        'player_average', 'player_average', 'player_average', 'player_average',
-        // Rundy 9 - 10: Punkty w SGP
-        'sgp_points', 'sgp_points',
-        // Rundy 11 - 12: Średnia frekwencja stadionowa
+        // Rundy 1-5: Punkty w lidze
+        'player_points', 'player_points', 'player_points', 'player_points', 'player_points',
+        // Rundy 6-10: Średnia liga
+        'player_average', 'player_average', 'player_average', 'player_average', 'player_average',
+        // Rundy 11-14: Punkty w GP
+        'sgp_points', 'sgp_points', 'sgp_points', 'sgp_points',
+        // Rundy 15-16: Średnia kibiców
         'attendance_avg', 'attendance_avg',
-        // Rundy 13 - 14: Procentowe zapełnienie stadionu
+        // Rundy 17-18: Procent zapełnienia
         'attendance_pct', 'attendance_pct'
     ];
 }
@@ -3202,7 +3253,7 @@ function showCategoryTransition(callback) {
 // ====== RUNDY & STEROWANIE GRĄ ================
 // ==============================================
 
-// Generator 14 rund deterministycznych dla More/Less Daily
+// Generator rund deterministycznych dla More/Less Daily
 function generateDailyMoreLessRounds(dayNumber) {
     let seed = Number(dayNumber) || 1;
     function prng() {
@@ -3210,22 +3261,22 @@ function generateDailyMoreLessRounds(dayNumber) {
         return seed / 233280;
     }
 
-    const includesSgp = seed >= 30; // 22.11.2026 - pierwszy dzień z kategorią SGP
-    const sequence = includesSgp
+    const expandedFormat = seed >= 31; // 23.11.2026 - dzień 31, format 18 rund
+    const sequence = expandedFormat
         ? [
-            // Rundy 1-4: Punkty
-            'player_points', 'player_points', 'player_points', 'player_points',
-            // Rundy 5-8: Średnia biegowa
-            'player_average', 'player_average', 'player_average', 'player_average',
-            // Rundy 9-10: Punkty w SGP
-            'sgp_points', 'sgp_points',
-            // Rundy 11-12: Średnia frekwencja stadionowa
+            // Rundy 1-5: Punkty w lidze
+            'player_points', 'player_points', 'player_points', 'player_points', 'player_points',
+            // Rundy 6-10: Średnia liga
+            'player_average', 'player_average', 'player_average', 'player_average', 'player_average',
+            // Rundy 11-14: Punkty w GP
+            'sgp_points', 'sgp_points', 'sgp_points', 'sgp_points',
+            // Rundy 15-16: Średnia kibiców
             'attendance_avg', 'attendance_avg',
-            // Rundy 13-14: Procentowe zapełnienie stadionu
+            // Rundy 17-18: Procent zapełnienia
             'attendance_pct', 'attendance_pct'
         ]
         : [
-            // Historia: dzienne rundy przed 22.11
+            // Historia: dzienne rundy przed 23.11
             'player_points', 'player_points', 'player_points', 'player_points', 'player_points',
             'player_average', 'player_average', 'player_average', 'player_average', 'player_average',
             'attendance_avg', 'attendance_avg',
@@ -3691,7 +3742,7 @@ function closeMoreLessInfo() {
 // Do rankingów okresowych liczą się TYLKO gry Daily z dnia bieżącego (archiwum się nie liczy).
 // ==============================================
 const ML_PERIODS = ['daily', 'weekly', 'monthly', 'alltime'];
-const ML_PERIOD_TITLES = { daily: 'DAILY', weekly: 'TYGODNIOWY', monthly: 'MIESIĘCZNY', alltime: 'OGÓLNY' };
+function mlPeriodTitle(period) { return t({ daily: 'tabDaily', weekly: 'tabWeekly', monthly: 'tabMonthly', alltime: 'tabAllTime' }[period] || 'tabDaily'); }
 var mlRankPeriod = 'daily';
 let _mlSyncToastShown = false;
 
@@ -3708,7 +3759,7 @@ function mlReportError(collectionName, e, notify) {
     console.warn('Zapis rankingu More/Less nieudany [' + collectionName + ']:', e && (e.code || e.message));
     if (notify && !_mlSyncToastShown) {
         _mlSyncToastShown = true;
-        showToast('Nie udało się zapisać wyniku More/Less w rankingu (' + collectionName + ': ' + ((e && e.code) || 'błąd') + ').', 'error');
+        showToast(t('mlSaveFail', { name: collectionName, code: (e && e.code) || 'error' }), 'error');
     }
     return false;
 }
@@ -3793,16 +3844,16 @@ async function fetchMoreLessRows(dayNum) {
         const cos = await fetchCosmeticsForUids(missing);
         rows.forEach(r => { if (cos[r.uid]) { r.bg = cos[r.uid].bg; r.nickEffect = cos[r.uid].nickEffect; } });
     }
-    return rows;
+    return dedupeRankingRows(rows);
 }
 
 async function fetchMoreLessPeriodRows(period) {
-    const snapshot = await mlPeriodCollection(period).orderBy("score", "desc").limit(30).get();
+    const snapshot = await mlPeriodCollection(period).orderBy("score", "desc").limit(period === 'alltime' ? 500 : 30).get();
     const rows = [];
     snapshot.forEach(doc => { const d = doc.data(); d.uid = doc.id; rows.push(d); });
     // przy remisie wyżej ten, kto zdobył tyle samo punktów w mniejszej liczbie możliwych (lepszy stosunek)
     rows.sort((a, b) => (b.score - a.score) || ((a.total || 0) - (b.total || 0)));
-    return rows;
+    return dedupeRankingRows(rows);
 }
 
 async function fetchCosmeticsForUids(uids) {
@@ -3838,7 +3889,7 @@ function moreLessRowsHtml(rows) {
 function moreLessPeriodRowsHtml(rows) {
     return rows.map((row, i) => {
         const isMe = (row.uid === playerId) ? ' style="background: rgba(255,255,255,0.05); cursor: pointer;"' : ' style="cursor: pointer;"';
-        return `<tr class="${rowBg(row)}"${isMe} data-uid="${escapeHTML(row.uid)}" data-nick="${renderNick(row.nick || "Gracz")}"><td style="color:var(--accent); font-weight:900;">${i + 1}</td><td style="text-align:left;">${mlNickCell(row)}</td><td style="color:#00ff66; font-weight:900; text-align:center;">${escapeHTML(row.score)}/${escapeHTML(row.total)}<span class="rank-sub">Gry: ${escapeHTML(row.games || 1)}</span></td></tr>`;
+        return `<tr class="${rowBg(row)}"${isMe} data-uid="${escapeHTML(row.uid)}" data-nick="${renderNick(row.nick || "Gracz")}"><td style="color:var(--accent); font-weight:900;">${i + 1}</td><td style="text-align:left;">${mlNickCell(row)}</td><td style="color:#00ff66; font-weight:900; text-align:center;">${escapeHTML(row.score)}/${escapeHTML(row.total)}<span class="rank-sub">${t('gamesLabel')} ${escapeHTML(row.games || 1)}</span></td></tr>`;
     }).join('');
 }
 
@@ -3865,18 +3916,18 @@ async function loadMoreLessPeriodInto(tbody, period) {
         healMoreLessPeriod(period, rows);
         tbody.innerHTML = rows.length
             ? moreLessPeriodRowsHtml(rows)
-            : '<tr><td colspan="3" style="text-align:center; color: var(--text-dim);">Brak wyników w tym okresie. Zagraj Daily jako pierwszy!</td></tr>';
+            : `<tr><td colspan="3" style="text-align:center; color: var(--text-dim);">${t('noResultsPeriod')}</td></tr>`;
     } catch (e) {
         console.warn('Odczyt rankingu More/Less (' + period + ') nieudany:', e && (e.code || e.message));
         const denied = e && e.code === 'permission-denied';
-        tbody.innerHTML = `<tr><td colspan="3" style="text-align:center; color: var(--text-dim);">${denied ? 'Brak dostępu do rankingu (reguły Firestore).' : 'Nie udało się pobrać rankingu.'}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="3" style="text-align:center; color: var(--text-dim);">${denied ? t('rankDenied') : t('rankLoadFail')}</td></tr>`;
     }
 }
 
 async function loadMoreLessRanking(dayNum = selectedMoreLessDay || currentMoreLessDay, silent = false, period = mlRankPeriod) {
     const tbody = document.getElementById('desktopRankingBodyML');
     if (!tbody) return;
-    if (!silent) tbody.innerHTML = '<tr><td colspan="3" style="text-align:center; padding: 20px;">Ładowanie danych...</td></tr>';
+    if (!silent) tbody.innerHTML = `<tr><td colspan="3" style="text-align:center; padding: 20px;">${t('loadingData')}</td></tr>`;
     if (period !== 'daily') { await loadMoreLessPeriodInto(tbody, period); return; }
 
     const localFallback = () => {
@@ -3892,7 +3943,7 @@ async function loadMoreLessRanking(dayNum = selectedMoreLessDay || currentMoreLe
         healMoreLessCloud(dayNum, rows);
         if (!rows.length) {
             if (localFallback()) return;
-            tbody.innerHTML = '<tr><td colspan="3" style="text-align:center; color: var(--text-dim);">Brak wyników na ten dzień. Zagraj jako pierwszy!</td></tr>';
+            tbody.innerHTML = `<tr><td colspan="3" style="text-align:center; color: var(--text-dim);">${t('noResultsDay')}</td></tr>`;
             return;
         }
         tbody.innerHTML = moreLessRowsHtml(rows);
@@ -3900,7 +3951,7 @@ async function loadMoreLessRanking(dayNum = selectedMoreLessDay || currentMoreLe
         console.warn('Odczyt rankingu More/Less nieudany:', e && (e.code || e.message));
         if (localFallback()) return;
         const denied = e && e.code === 'permission-denied';
-        tbody.innerHTML = `<tr><td colspan="3" style="text-align:center; color: var(--text-dim);">${denied ? 'Brak dostępu do rankingu (reguły Firestore).' : 'Brak wyników w chmurze. Zagraj jako pierwszy!'}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="3" style="text-align:center; color: var(--text-dim);">${denied ? t('rankDenied') : t('noResultsDay')}</td></tr>`;
     }
 }
 
@@ -3910,7 +3961,7 @@ function setMoreLessRankPeriod(period) {
     const tabs = document.getElementById('mlRankTabs');
     if (tabs) Array.from(tabs.children).forEach((el, i) => el.classList.toggle('active', ML_PERIODS[i] === period));
     const h = document.getElementById('mlRankTitle');
-    if (h) h.innerHTML = `<i>LEADERBOARD (MORE / LESS ${ML_PERIOD_TITLES[period]})</i>`;
+    if (h) h.innerHTML = `<i>LEADERBOARD (MORE / LESS ${mlPeriodTitle(period)})</i>`;
     setRankResetInfo(h, 'mlRankResetInfo', period);
     loadMoreLessRanking(selectedMoreLessDay || currentMoreLessDay, false, period);
 }
@@ -3981,11 +4032,11 @@ async function loadTimeAttackRanking() {
     const tbody = document.getElementById('desktopRankingBodyTA'); 
     if (!tbody) return;
     
-    tbody.innerHTML = '<tr><td colspan="3" style="text-align:center; padding: 20px;">Ładowanie danych...</td></tr>';
+    tbody.innerHTML = `<tr><td colspan="3" style="text-align:center; padding: 20px;">${t('loadingData')}</td></tr>`;
     
     try {
         let snapshot = await db.collection("leaderboard_timeattack").orderBy("score", "desc").limit(50).get();
-        let scores = []; snapshot.forEach(doc => { const d = doc.data(); d.uid = doc.id; scores.push(d); });
+        let scores = []; snapshot.forEach(doc => { const d = doc.data(); d.uid = doc.id; scores.push(d); }); scores = dedupeRankingRows(scores);
         
         tbody.innerHTML = '';
         if (scores.length === 0) { 
@@ -4092,7 +4143,7 @@ function submitTimeAttackGuess() {
 
     if (timeAttackSolved.some(player => player.id === guessedPlayer.id)) {
         triggerTimeAttackErrorShake();
-        showToast("Ten zawodnik jest już na liście trafionych.", "normal");
+        showToast(t('toastPlayerGuessed'), "normal");
         return;
     }
 
@@ -4257,7 +4308,7 @@ async function makeGuess() {
 
 async function giveUpGame() {
     if (hasWon || hasLost) return;
-    const confirmed = await appConfirm("Czy na pewno chcesz się poddać i odkryć zawodnika?", { title: "Poddajesz się?", danger: true, confirmText: "TAK, PODDAJĘ SIĘ" });
+    const confirmed = await appConfirm(t('alertSurrenderConfirm'), { title: t('alertSurrenderTitle'), danger: true, confirmText: t('alertSurrenderBtn') });
     if (!confirmed) return;
     
     const target = _unlockTarget();
@@ -4627,7 +4678,7 @@ function resetShareBtn(btn, html) {
 async function shareViaNativeAPI(blob) {
     const file = new File([blob], `speedway-guessr-${dailyNumberGlobal}.png`, { type: "image/png" });
     if (navigator.canShare && navigator.canShare({ files: [file] })) { 
-        await navigator.share({ files: [file], title: `Speedway Guessr Daily ${dailyNumberGlobal}`, text: `Mój wynik Speedway Guessr!` }); 
+        await navigator.share({ files: [file], title: `Speedway Guessr Daily ${dailyNumberGlobal}`, text: t('shareText') }); 
     } else { 
         appAlert("Twoja przeglądarka nie obsługuje tej funkcji udostępniania obrazów.", "Błąd Przeglądarki"); 
     }
@@ -4662,7 +4713,7 @@ async function loadDesktopRanking(type) {
         title.style.color = '#3399ff';
         if (tabs) tabs.style.display = 'none';
     } else if (isML) {
-        title.innerHTML = mlPeriod === 'daily' ? `<i>MORE / LESS - DZIEŃ #${currentMoreLessDay}</i>` : `<i>MORE / LESS - ${ML_PERIOD_TITLES[mlPeriod]}</i>`;
+        title.innerHTML = mlPeriod === 'daily' ? `<i>${t('mlDayTitle', { n: currentMoreLessDay })}</i>` : `<i>MORE / LESS - ${mlPeriodTitle(mlPeriod)}</i>`;
         title.style.color = '#f39c12';
         if (tabs) {
             tabs.style.display = 'flex';
@@ -4697,7 +4748,7 @@ async function loadDesktopRanking(type) {
             if (mlPeriod === 'daily') {
                 const mlRows = await fetchMoreLessRows(currentMoreLessDay);
                 healMoreLessCloud(currentMoreLessDay, mlRows);
-                tbody.innerHTML = mlRows.length ? moreLessRowsHtml(mlRows) : `<tr><td colspan="3" style="text-align:center; color: var(--text-dim);">Brak wyników na ten dzień. Zagraj jako pierwszy!</td></tr>`;
+                tbody.innerHTML = mlRows.length ? moreLessRowsHtml(mlRows) : `<tr><td colspan="3" style="text-align:center; color: var(--text-dim);">${t('noResultsDay')}</td></tr>`;
             } else {
                 await loadMoreLessPeriodInto(tbody, mlPeriod);
             }
@@ -4707,7 +4758,7 @@ async function loadDesktopRanking(type) {
             thead.innerHTML = `<tr><th style="width:15%;">${t('colPos')}</th><th style="text-align:left; width:60%;">${t('colNick')}</th><th style="width:25%;">ELO</th></tr>`;
             
             let snapshot = await db.collection("leaderboard_clash_beta").orderBy("elo", "desc").limit(100).get();
-            let scores = []; snapshot.forEach(doc => { let d = doc.data(); d.uid = doc.id; scores.push(d); });
+            let scores = []; snapshot.forEach(doc => { let d = doc.data(); d.uid = doc.id; scores.push(d); }); scores = dedupeRankingRows(scores);
             scores = scores.filter(row => (row.matchesPlayed || 0) >= 5).slice(0, 20);
 
             tbody.innerHTML = '';
@@ -4735,7 +4786,7 @@ async function loadDesktopRanking(type) {
         } else if (type === 'timeattack') {
             thead.innerHTML = `<tr><th style="width: 15%;">${t('colPos')}</th><th style="text-align: left; width: 60%;">${t('colNick')}</th><th style="color: #1dd1a1; width: 25%; text-align: center;">${t('colRecord')}</th></tr>`;
             let snapshot = await db.collection("leaderboard_timeattack").orderBy("score", "desc").limit(20).get();
-            let scores = []; snapshot.forEach(doc => { let d = doc.data(); d.uid = doc.id; scores.push(d); });
+            let scores = []; snapshot.forEach(doc => { let d = doc.data(); d.uid = doc.id; scores.push(d); }); scores = dedupeRankingRows(scores);
             
             tbody.innerHTML = '';
             if (scores.length === 0) { tbody.innerHTML = `<tr><td colspan="3" style="text-align:center;">${t('noResults')}</td></tr>`; return; }
@@ -4767,9 +4818,9 @@ async function loadDesktopRanking(type) {
             if (type === 'daily') snapshot = await db.collection("rankings").doc(selectedDailyDay.toString()).collection("scores").orderBy("won", "desc").limit(100).get();
             else if (type === 'weekly') snapshot = await db.collection("leaderboard_weekly").doc(getCurrentWeekStr()).collection("scores").orderBy("wins", "desc").limit(100).get();
             else if (type === 'monthly') snapshot = await db.collection("leaderboard_monthly").doc(getCurrentMonthStr()).collection("scores").orderBy("wins", "desc").limit(100).get();
-            else if (type === 'alltime') snapshot = await db.collection("leaderboard_alltime").doc("global").collection("scores").orderBy("wins", "desc").limit(100).get();
+            else if (type === 'alltime') snapshot = await db.collection("leaderboard_alltime").doc("global").collection("scores").orderBy("wins", "desc").limit(500).get();
             
-            let scores = []; snapshot.forEach(doc => { let d = doc.data(); d.uid = doc.id; scores.push(d); });
+            let scores = []; snapshot.forEach(doc => { let d = doc.data(); d.uid = doc.id; scores.push(d); }); scores = dedupeRankingRows(scores);
             scores.sort((a, b) => { 
                 let winsA = a.won !== undefined ? a.won : (a.wins || 0); 
                 let winsB = b.won !== undefined ? b.won : (b.wins || 0); 
@@ -4777,7 +4828,7 @@ async function loadDesktopRanking(type) {
                 if (a.guesses !== b.guesses) return a.guesses - b.guesses; 
                 return (a.timestamp?.seconds || 0) - (b.timestamp?.seconds || 0); 
             });
-            scores = scores.slice(0, 20);
+            if (type !== 'alltime') scores = scores.slice(0, 20);   // ogólny: bez limitu 20
             
             tbody.innerHTML = '';
             if (scores.length === 0) { tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;">${t('noResults')}</td></tr>`; return; }
@@ -4841,13 +4892,14 @@ async function loadRanking(type) {
                 hadAnyDocs = true;
                 for (const doc of snapshot.docs) {
                     if (scores.length >= 100) break;
-                    const row = doc.data();
+                    const row = doc.data(); row.uid = doc.id;
                     if ((row.matchesPlayed || 0) >= 5) scores.push(row);
                 }
 
                 lastDoc = snapshot.docs[snapshot.docs.length - 1];
                 if (snapshot.size < 100) break;
             }
+            scores = dedupeRankingRows(scores);
 
             let myScoreFound = false;
             let myPersonalScore = null;
@@ -4945,9 +4997,9 @@ async function loadRanking(type) {
         if (type === 'daily') snapshot = await db.collection("rankings").doc(selectedDailyDay.toString()).collection("scores").orderBy("won", "desc").limit(100).get();
         else if (type === 'weekly') snapshot = await db.collection("leaderboard_weekly").doc(getCurrentWeekStr()).collection("scores").orderBy("wins", "desc").limit(100).get();
         else if (type === 'monthly') snapshot = await db.collection("leaderboard_monthly").doc(getCurrentMonthStr()).collection("scores").orderBy("wins", "desc").limit(100).get();
-        else if (type === 'alltime') snapshot = await db.collection("leaderboard_alltime").doc("global").collection("scores").orderBy("wins", "desc").limit(100).get();
+        else if (type === 'alltime') snapshot = await db.collection("leaderboard_alltime").doc("global").collection("scores").orderBy("wins", "desc").limit(500).get();
         
-        let scores = []; snapshot.forEach(doc => { scores.push(doc.data()); });
+        let scores = []; snapshot.forEach(doc => { const d = doc.data(); d.uid = doc.id; scores.push(d); }); scores = dedupeRankingRows(scores);
         scores.sort((a, b) => { 
             let winsA = a.won !== undefined ? a.won : (a.wins || 0); 
             let winsB = b.won !== undefined ? b.won : (b.wins || 0); 
@@ -5147,11 +5199,9 @@ document.addEventListener('visibilitychange', () => {
                     saveStats();
                 } else {
                     // Przetłumaczony modal z dynamiczną zmienną
-                    let warnTitle = currentLang === 'pl' ? "OSTRZEŻENIE ⚠️" : "WARNING ⚠️";
-                    let warnMsg = currentLang === 'pl' 
-                        ? `Wykryto opuszczenie ekranu gry.\nStraciłeś swoją turę!\n\nTo Twoje ${offenses}. ostrzeżenie. Po 3 ostrzeżeniach otrzymasz blokadę na grę ligową!`
-                        : `Tab switch detected.\nYou lost your turn!\n\nThis is your ${offenses}. warning. After 3 warnings you will be banned from matchmaking!`;
-                    let warnBtn = currentLang === 'pl' ? "ROZUMIEM" : "I UNDERSTAND";
+                    let warnTitle = t('leaveWarnTitle');
+                    let warnMsg = t('leaveWarnMsg', { n: offenses });
+                    let warnBtn = t('leaveWarnBtn');
 
                     showAppModal({ 
                         title: warnTitle, 
@@ -5224,7 +5274,7 @@ async function loadClashRankingOnly() {
     if (!tbody) return;
     try {
         let snapshot = await db.collection("leaderboard_clash_beta").orderBy("elo", "desc").limit(100).get();
-        let scores = []; snapshot.forEach(doc => { const d = doc.data(); d.uid = doc.id; scores.push(d); });
+        let scores = []; snapshot.forEach(doc => { const d = doc.data(); d.uid = doc.id; scores.push(d); }); scores = dedupeRankingRows(scores);
         scores = scores.filter(row => !row.provisional && (row.matchesPlayed || 0) >= 5).slice(0, 20);
         
         tbody.innerHTML = '';
@@ -5391,7 +5441,7 @@ async function startLeagueMatchmaking() {
 
 function resetLeagueButton(btn) {
     if (btn.id === 'btnLeagueModeDesktop') {
-        btn.innerHTML = `<i>MECZ LIGOWY ►</i>`;
+        btn.innerHTML = `<i>${t('dLeague')}</i>`;
         btn.style.color = "rgba(255,255,255,0.5)";
     } else {
         btn.innerHTML = `
@@ -5505,8 +5555,8 @@ let localClashData = null;
 function openLocalClashLobby() {
     document.getElementById('clashModeSelectContainer').style.display = 'none';
     document.getElementById('clashLocalLobbyContainer').style.display = 'flex';
-    document.getElementById('localPlayer1Input').value = playerNickname || 'Gracz 1';
-    document.getElementById('localPlayer2Input').value = 'Gracz 2';
+    document.getElementById('localPlayer1Input').value = playerNickname || t('taP1Name');
+    document.getElementById('localPlayer2Input').value = t('taP2Name');
 }
 
 function backToClashModeSelectFromLocal() {
@@ -5516,8 +5566,8 @@ function backToClashModeSelectFromLocal() {
 
 // --- POPRAWIONA LOGIKA WYŚWIETLANIA I UPDATE DANYCH LOKALNYCH ---
 function startLocalClashMatch() {
-    let p1Nick = document.getElementById('localPlayer1Input').value.trim() || 'Gracz 1';
-    let p2Nick = document.getElementById('localPlayer2Input').value.trim() || 'Gracz 2';
+    let p1Nick = document.getElementById('localPlayer1Input').value.trim() || t('taP1Name');
+    let p2Nick = document.getElementById('localPlayer2Input').value.trim() || t('taP2Name');
     
     isLocalClash = true; 
     currentClashRoom = "LOCAL";
@@ -5699,7 +5749,7 @@ async function toggleClashReady() {
     if (!currentClashRoom) return;
     let field = myClashColor === 'red' ? 'p1Ready' : 'p2Ready';
     await db.collection("clash_rooms").doc(currentClashRoom).update({ [field]: true });
-    document.getElementById('btnReady').innerText = "OCZEKIWANIE...";
+    document.getElementById('btnReady').innerText = t('clashWaitBtn');
     document.getElementById('btnReady').disabled = true;
     document.getElementById('btnReady').style.background = "#555";
 }
@@ -5708,7 +5758,7 @@ async function toggleClashRematch() {
     if (!currentClashRoom) return;
     let field = myClashColor === 'red' ? 'rematchP1' : 'rematchP2';
     await db.collection("clash_rooms").doc(currentClashRoom).update({ [field]: true });
-    document.getElementById('btnRematch').innerHTML = `<span>CZEKANIE NA DRUGIEGO GRACZA...</span>`;
+    document.getElementById('btnRematch').innerHTML = `<span>${t('clashWaitP2')}</span>`;
     document.getElementById('btnRematch').disabled = true;
     document.getElementById('btnRematch').style.background = "#555";
 }
@@ -5834,13 +5884,9 @@ function listenToClashRoom() {
                 window.lastRenderedClashStatus = null; // Resetujemy dla rewanżu
                 window.vsScreenTriggered = false;
                 
-                let allClubs = getCleanClubsList();
-                let validBoard = tryGenerateBoard(allClubs, 3, 500) || tryGenerateBoard(allClubs, 2, 300);
-                if (!validBoard) { clashRows = ['unia leszno', 'stal gorzów', 'włókniarz częstochowa']; clashCols = ['apator toruń', 'sparta wrocław', 'falubaz zielona góra']; }
-                
-                let constraints = generateValidClashConstraint(clashRows, clashCols, bSize); 
                 let newBSize = (data.board && data.board.length) ? Math.sqrt(data.board.length) : (data.boardSize || 3);
-                if (!Number.isInteger(newBSize)) newBSize = 3;
+                if (!Number.isInteger(newBSize)) newBSize = data.boardSize || 3;
+                let constraints = buildClashBoardForRematch(newBSize);
 
                 db.collection("clash_rooms").doc(currentClashRoom).update({
                     status: 'vsScreen', turn: Math.random() < 0.5 ? 'red' : 'blue',
@@ -5946,8 +5992,8 @@ function showVsScreen(data) {
         ? `<img src="${escapeHTML(data.p2.avatarUrl)}" style="width: 100px; height: 100px; border-radius: 50%; border: 4px solid #3399ff; object-fit: cover; filter: drop-shadow(0 0 20px #3399ff);">`
         : defaultIconBlue;
 
-    document.querySelector('.vs-player.p1').innerHTML = `${p1AvatarHTML}<h2 id="vsP1Name" class="vs-name">Gracz 1</h2>`;
-    document.querySelector('.vs-player.p2').innerHTML = `${p2AvatarHTML}<h2 id="vsP2Name" class="vs-name">Gracz 2</h2>`;
+    document.querySelector('.vs-player.p1').innerHTML = `${p1AvatarHTML}<h2 id="vsP1Name" class="vs-name">${t('taP1Name')}</h2>`;
+    document.querySelector('.vs-player.p2').innerHTML = `${p2AvatarHTML}<h2 id="vsP2Name" class="vs-name">${t('taP2Name')}</h2>`;
 
     // --- 2. AWATARY NA PASKU W GRZE (Aktualizacja góry ekranu) ---
     const cp1Avatar = document.getElementById('cp1Avatar');
@@ -6188,7 +6234,7 @@ function updateClashBoardUI(data) {
             db.collection("clash_rooms").doc(currentClashRoom).update({ lastAction: '' });
         }
     } else if (data.turn === myClashColor && clashStatus === 'playing' && window.lastTurnColor !== clashTurn) {
-        showToast("TWÓJ RUCH!", "normal");
+        showToast(t('toastTurn'), "normal");
     }
 
     startClashTimer(data.deadline);
@@ -6250,12 +6296,12 @@ function startClashTimer(deadlineTime) {
 }
 
 function handleClashCell(r, c) {
-    if (!isLocalClash && clashTurn !== myClashColor) { showToast("Czekaj na swoją kolej!", "error"); return; }
+    if (!isLocalClash && clashTurn !== myClashColor) { showToast(t('toastWaitTurn'), "error"); return; }
     
     let bSize = (currentClashData && currentClashData.boardSize) || (localClashData && localClashData.boardSize) || 3;
     let idx = r * bSize + c; 
     
-    if(clashBoardState[idx] !== null) { showToast("To pole jest już zajęte!", "error"); return; }
+    if(clashBoardState[idx] !== null) { showToast(t('toastCellTaken'), "error"); return; }
     
     clashActiveCellIdx = idx;
     document.getElementById('clashSearchDesc').innerText = `${getClubAbbr(clashRows[r])} 🤝 ${getClubAbbr(clashCols[c])}`;
@@ -6288,7 +6334,7 @@ async function submitClashGuess() {
     let input = document.getElementById('clashGuessInput').value.trim(); if(!input) return;
     const player = playersDB.find(p => p.name.toLowerCase() === input.toLowerCase());
 
-    if(!player || clashGuessedPlayers.includes(player.name)) { showToast("Zawodnik nie istnieje lub został podany!", "error"); return; }
+    if(!player || clashGuessedPlayers.includes(player.name)) { showToast(t('toastPlayerNotExist'), "error"); return; }
 
     const roomData = isLocalClash ? localClashData : await db.collection("clash_rooms").doc(currentClashRoom).get().then(doc => doc.data());
 
@@ -6300,7 +6346,7 @@ async function submitClashGuess() {
         const pCountries = player.country.split("/").map(s => s.trim());
         if (!pCountries.includes(reqCountry)) {
             playSound('error');
-            showToast(`BŁĄD! Ta kolumna wymaga zawodnika z kraju: ${reqCountry.toUpperCase()}`, "error");
+            showToast(`${t('toastWrongCountry')} ${trPhrase(reqCountry).toUpperCase()}`, "error");
             skipClashTurn("Zły kraj zawodnika");
             closeClashSearch();
             return;
@@ -6482,11 +6528,8 @@ function handleClashEnd(data) {
         btnRematch.disabled = false;
         btnRematch.style.background = "var(--accent)";
         btnRematch.onclick = () => {
-             let allClubs = getCleanClubsList();
-             let validBoard = tryGenerateBoard(allClubs, 3, 500) || tryGenerateBoard(allClubs, 2, 300);
-             if (!validBoard) { clashRows = ['unia leszno', 'stal gorzów', 'włókniarz częstochowa']; clashCols = ['apator toruń', 'sparta wrocław', 'falubaz zielona góra']; }
-             let constraints = generateValidClashConstraint(clashRows, clashCols, bSize);
              let bSize = (localClashData && localClashData.boardSize) || 3;
+             let constraints = buildClashBoardForRematch(bSize);
              updateLocalClashData({
                  status: 'vsScreen', turn: Math.random() < 0.5 ? 'red' : 'blue',
                  board: Array(bSize * bSize).fill(null), guessedPlayers: Array(bSize * bSize).fill(null), lastAction: '',
@@ -6519,8 +6562,8 @@ async function leaveClashRoom() {
 
     if (activeMatch && isLeagueMatch) {
         const confirmed = await appConfirm(
-            "Poddasz mecz ligowy walkowerem.\nTy otrzymasz porażkę i ujemne ELO, a przeciwnik dostanie wygraną oraz nagrodę ELO.\nCzy na pewno chcesz poddać mecz?",
-            { title: "Potwierdź poddanie", confirmText: "PODDAJ MECZ", danger: true }
+            t('alertClashSurrender'),
+            { title: t('alertSurrenderTitle'), confirmText: t('alertClashSurrenderBtn'), danger: true }
         );
         if (!confirmed) return;
         clashLeaveInProgress = true;
@@ -6529,7 +6572,7 @@ async function leaveClashRoom() {
     }
 
     if (activeMatch) {
-        const confirmed = await appConfirm("Wyjście zamknie aktualny pokój dla obu graczy.\nCzy na pewno chcesz wyjść?", { title: "Opuścić mecz?", confirmText: "WYJDŹ", danger: true });
+        const confirmed = await appConfirm(t('alertClashLeave'), { title: t('alertClashLeaveTitle'), confirmText: t('alertClashLeaveBtn'), danger: true });
         if (!confirmed) return;
     }
 
@@ -6667,6 +6710,20 @@ function getCleanClubsList() {
 
     ['brak klubu', 'brak', 'zawieszenie', 'kontuzja', 'koniec kariery', 'aresztowanie'].forEach(c => clubs.delete(c)); 
     return Array.from(clubs);
+}
+
+// Nowa plansza (nagłówki + ograniczenia) na rewanż - zawsze w rozmiarze poprzedniej gry
+function buildClashBoardForRematch(size) {
+    const allClubs = getCleanClubsList();
+    const ok = tryGenerateBoard(allClubs, 3, 500, size) || tryGenerateBoard(allClubs, 2, 300, size);
+    if (!ok) {
+        // awaryjnie, gdy ustawienia wycięły zbyt wiele klubów
+        const fbRows = ['unia leszno', 'stal gorzów wielkopolski', 'włókniarz częstochowa', 'sparta wrocław', 'apator toruń'];
+        const fbCols = ['apator toruń', 'sparta wrocław', 'falubaz zielona góra', 'motor lublin', 'gkm grudziądz'];
+        clashRows = fbRows.slice(0, size);
+        clashCols = fbCols.slice(0, size);
+    }
+    return generateValidClashConstraint(clashRows, clashCols, size);
 }
 
 function tryGenerateBoard(allClubs, minMatches, maxAttempts, boardSize = 3) {
@@ -7252,7 +7309,7 @@ function prestigeStarsHtml(prestige, showEmpty) {
         if (i > prestige && !showEmpty) break;
         stars += `<span class="star${i <= prestige ? ' on' : ''}">★</span>`;
     }
-    return `<span class="prestige-stars prestige-stars--${PRESTIGE_STAR_VARIANT}" title="Prestiż ${prestige}/${MAX_PRESTIGE}">${stars}</span>`;
+    return `<span class="prestige-stars prestige-stars--${PRESTIGE_STAR_VARIANT}" title="${t('prestigeLabel')} ${prestige}/${MAX_PRESTIGE}">${stars}</span>`;
 }
 
 // Jednorazowe przeliczenie starych poziomów (wykładniczy wzór 1.2^n) na nowy system.
@@ -7275,7 +7332,7 @@ function migrateLevelSystemV2() {
     userStats.prestige = Number(userStats.prestige) || 0;
     userStats.levelSystemV2 = true;
     if (userStats.level !== oldLevel) {
-        setTimeout(() => { try { showToast(`⭐ Nowy system poziomów! Twój poziom: ${userStats.level}`, "success"); } catch (e) {} }, 2500);
+        setTimeout(() => { try { showToast(t('levelSystemToast', { n: userStats.level }), "success"); } catch (e) {} }, 2500);
     }
     return true;
 }
@@ -7300,10 +7357,10 @@ function addExp(amount) {
 
     if (levelsGained > 0) {
         if (userStats.level >= MAX_LEVEL) {
-            const more = (userStats.prestige || 0) < MAX_PRESTIGE ? 'Możesz awansować prestiżowo w profilu ⭐' : 'Maksymalny prestiż!';
-            showToast(`🏆 POZIOM ${MAX_LEVEL}! ${more} (+${coinsPerLevel * levelsGained} 🪙)`, "success");
+            const more = (userStats.prestige || 0) < MAX_PRESTIGE ? t('prestigeAvailable') : t('prestigeMax');
+            showToast(t('level100Toast', { max: MAX_LEVEL, more: more, coins: coinsPerLevel * levelsGained }), "success");
         } else {
-            showToast(`🎉 AWANS NA POZIOM ${formatLevelLabel(userStats.level, userStats.prestige)}! (+${coinsPerLevel * levelsGained} 🪙)`, "success");
+            showToast(t('levelUpToast', { label: formatLevelLabel(userStats.level, userStats.prestige), coins: coinsPerLevel * levelsGained }), "success");
         }
     }
     saveStats();
@@ -7315,8 +7372,8 @@ async function prestigeUp() {
     if (userStats.level < MAX_LEVEL || current >= MAX_PRESTIGE) return;
     const next = current + 1;
     const ok = await appConfirm(
-        `Awans prestiżowy ${next}/${MAX_PRESTIGE}: poziom wróci do 1, a wymagany EXP wzrośnie o ${Math.round(PRESTIGE_EXP_STEP * 100)}%. W zamian dostaniesz gwiazdkę ⭐ i +${Math.round(PRESTIGE_COIN_STEP * 100)}% monet za każdy awans. Monety, przedmioty i statystyki zostają.`,
-        { title: "Awans prestiżowy ⭐", confirmText: "AWANSUJ" }
+        t('prestigeConfirmText', { n: next, max: MAX_PRESTIGE, exp: Math.round(PRESTIGE_EXP_STEP * 100), coins: Math.round(PRESTIGE_COIN_STEP * 100) }),
+        { title: t('prestigeConfirmTitle'), confirmText: t('prestigeConfirmBtn') }
     );
     if (!ok) return;
     userStats.prestige = next;
@@ -7324,7 +7381,7 @@ async function prestigeUp() {
     userStats.exp = 0;
     saveStats();
     syncStatsToFirebase(true);
-    showToast(`⭐ PRESTIŻ ${next}! Poziom ${formatLevelLabel(1, next)}`, "success");
+    showToast(t('prestigeToast', { n: next, label: formatLevelLabel(1, next) }), "success");
     renderProfileLevelBlock();
     renderProfileExpBar();
 }
@@ -7369,7 +7426,7 @@ function updateMissionProgress(type, amount = 1, isMaxMode = false) {
                 if (task.progress >= task.target) {
                     task.progress = task.target;
                     task.completed = true;
-                    showToast(`✅ Misja ukończona: ${task.desc}!`, "success");
+                    showToast(t('missionDoneToast', { desc: (task.descKey ? t(task.descKey) : task.desc) }), "success");
                 }
             }
         });
@@ -7413,7 +7470,7 @@ window.openProfile = function() {
     
     // Klub
     ensureClubStat(userStats);
-    const clubText = userStats.favoriteClub ? `KLUB: <b>${userStats.favoriteClub}</b>` : "WYBIERZ KLUB 🛡️";
+    const clubText = userStats.favoriteClub ? `KLUB: <b>${userStats.favoriteClub}</b>` : t('chooseClub');
     document.getElementById('currentClubDisplay').innerHTML = clubText;
     document.getElementById('profileClubOverview').innerHTML = userStats.favoriteClub ? escapeHTML(userStats.favoriteClub) : "Brak klubu";
     setStreakInfo(document.getElementById('profileClubOverview'), 'profileStreakInfo', userStats.dailyStreak);
@@ -7636,19 +7693,73 @@ window.claimMission = function(type, index) {
 // ====== BAZA DANYCH SKLEPU ====================
 // ==============================================
 
+// ==============================================
+// BARWY KLUBOWE (tła w sklepie, 500 monet każde)
+// Jedyne miejsce do edycji: kolory podajemy kluczami z CLUB_HEX, kolejność = kolejność pasów.
+// Style CSS (.rank-bg-club-<id>) tworzone są automatycznie z tej tabeli.
+// ==============================================
+const CLUB_HEX = {
+    white: '#f2f5fa', blue: '#1f5fd1', navy: '#13255a', red: '#d62828', yellow: '#f7c600',
+    green: '#1c9a43', black: '#111418', orange: '#f28c1b'
+};
+const CLUB_COLORS = [
+    // PGE Ekstraliga
+    { id: 'lublin',      club: 'Motor Lublin',          colors: ['yellow', 'white', 'blue'] },
+    { id: 'wroclaw',     club: 'Sparta Wrocław',        colors: ['red', 'yellow'] },
+    { id: 'torun',       club: 'Apator Toruń',          colors: ['blue', 'white', 'red'] },
+    { id: 'gorzow',      club: 'Stal Gorzów',           colors: ['blue', 'white'] },
+    { id: 'czestochowa', club: 'Włókniarz Częstochowa', colors: ['white', 'green'] },
+    { id: 'grudziadz',   club: 'GKM Grudziądz',         colors: ['red', 'white'] },
+    { id: 'zielonagora', club: 'Falubaz Zielona Góra',  colors: ['white', 'green'] },
+    { id: 'leszno',      club: 'Unia Leszno',           colors: ['white', 'blue'] },
+    // Metalkas 2. Ekstraliga
+    { id: 'bydgoszcz',   club: 'Polonia Bydgoszcz',     colors: ['white', 'red'] },
+    { id: 'ostrow',      club: 'Ostrovia Ostrów',       colors: ['blue', 'white'] },
+    { id: 'krosno',      club: 'Wilki Krosno',          colors: ['black', 'yellow'] },
+    { id: 'poznan',      club: 'PSŻ Poznań',            colors: ['red', 'white'] },
+    { id: 'rzeszow',     club: 'Stal Rzeszów',          colors: ['blue', 'white'] },
+    { id: 'lodz',        club: 'Orzeł Łódź',            colors: ['white', 'red', 'blue'] },
+    { id: 'rybnik',      club: 'ROW Rybnik',            colors: ['red', 'black'] },
+    { id: 'pila',        club: 'Polonia Piła',          colors: ['white', 'blue', 'red'] }
+];
+// przymiotniki polskie: "Biało-Niebieskie" (przedrostek dla wszystkich oprócz ostatniego, końcówka dla ostatniego)
+const CLUB_COLOR_PL = {
+    white: ['Biało', 'Białe'], blue: ['Niebiesko', 'Niebieskie'], navy: ['Granatowo', 'Granatowe'], red: ['Czerwono', 'Czerwone'],
+    yellow: ['Żółto', 'Żółte'], green: ['Zielono', 'Zielone'], black: ['Czarno', 'Czarne'], orange: ['Pomarańczowo', 'Pomarańczowe']
+};
+function clubColorsLabel(colors) {
+    if (typeof currentLang !== 'undefined' && currentLang === 'pl') {
+        return colors.map((c, i) => CLUB_COLOR_PL[c][i === colors.length - 1 ? 1 : 0]).join('-');
+    }
+    return colors.map(c => t('clr_' + c)).join('-');
+}
+function installClubColorStyles() {
+    if (typeof document === 'undefined' || document.getElementById('clubColorStyles')) return;
+    const rules = CLUB_COLORS.map(c => {
+        const n = c.colors.length;
+        const stops = c.colors.map((k, i) => `${CLUB_HEX[k]} ${(i * 100 / n).toFixed(1)}% ${((i + 1) * 100 / n).toFixed(1)}%`).join(', ');
+        return `.rank-bg-club-${c.id} { background-color: ${CLUB_HEX[c.colors[0]]} !important; background-image: linear-gradient(rgba(0,0,0,0.22), rgba(0,0,0,0.22)), linear-gradient(105deg, ${stops}) !important; border-left: 4px solid ${CLUB_HEX[c.colors[n - 1]]} !important; }`;
+    });
+    const st = document.createElement('style');
+    st.id = 'clubColorStyles';
+    st.textContent = rules.join('\n');
+    document.head.appendChild(st);
+}
+installClubColorStyles();
+
 const SHOP_DB = {
     backgrounds: [
-        { id: 'rank-bg-sadurski', nameKey: 'shop_bg_sadurski_name', descKey: 'shop_bg_sadurski_desc', price: 1000 },
-        { id: 'rank-bg-parnitskyi', nameKey: 'shop_bg_parnitskyi_name', descKey: 'shop_bg_parnitskyi_desc', price: 1000 },
-        { id: 'rank-bg-gold', nameKey: 'shop_bg_gold_name', descKey: 'shop_bg_gold_desc', price: 5000 },
-        { id: 'rank-bg-ocean', nameKey: 'shop_bg_ocean_name', descKey: 'shop_bg_ocean_desc', price: 10000 },
-        { id: 'rank-bg-bubbles', nameKey: 'shop_bg_bubbles_name', descKey: 'shop_bg_bubbles_desc', price: 10000 },
-        { id: 'rank-bg-toxic', nameKey: 'shop_bg_toxic_name', descKey: 'shop_bg_toxic_desc', price: 15000 },
-        { id: 'rank-bg-forest', nameKey: 'shop_bg_forest_name', descKey: 'shop_bg_forest_desc', price: 15000 },
-        { id: 'rank-bg-hearts', nameKey: 'shop_bg_hearts_name', descKey: 'shop_bg_hearts_desc', price: 15000 },
-        { id: 'rank-bg-lightning', nameKey: 'shop_bg_lightning_name', descKey: 'shop_bg_lightning_desc', price: 25000 },
-        { id: 'rank-bg-fire', nameKey: 'shop_bg_fire_name', descKey: 'shop_bg_fire_desc', price: 50000 },
-        { id: 'rank-bg-swieta', name: 'Zimowe Świąteczne Tło ❄️', desc: 'Magiczny lodowy blask z zimowymi gwiazdami w rankingu (Event Świąt)!', price: 0, isEvent: true },
+        { id: 'rank-bg-swieta', sub: 'animated', name: 'Zimowe Świąteczne Tło ❄️', desc: 'Magiczny lodowy blask z zimowymi gwiazdami w rankingu (Event Świąt)!', price: 0, isEvent: true },
+        { id: 'rank-bg-gold', sub: 'animated', nameKey: 'shop_bg_gold_name', descKey: 'shop_bg_gold_desc', price: 5000 },
+        { id: 'rank-bg-ocean', sub: 'animated', nameKey: 'shop_bg_ocean_name', descKey: 'shop_bg_ocean_desc', price: 10000 },
+        { id: 'rank-bg-bubbles', sub: 'animated', nameKey: 'shop_bg_bubbles_name', descKey: 'shop_bg_bubbles_desc', price: 10000 },
+        { id: 'rank-bg-toxic', sub: 'animated', nameKey: 'shop_bg_toxic_name', descKey: 'shop_bg_toxic_desc', price: 15000 },
+        { id: 'rank-bg-forest', sub: 'animated', nameKey: 'shop_bg_forest_name', descKey: 'shop_bg_forest_desc', price: 15000 },
+        { id: 'rank-bg-hearts', sub: 'animated', nameKey: 'shop_bg_hearts_name', descKey: 'shop_bg_hearts_desc', price: 15000 },
+        { id: 'rank-bg-lightning', sub: 'animated', nameKey: 'shop_bg_lightning_name', descKey: 'shop_bg_lightning_desc', price: 25000 },
+        { id: 'rank-bg-fire', sub: 'animated', nameKey: 'shop_bg_fire_name', descKey: 'shop_bg_fire_desc', price: 50000 },
+        { id: 'rank-bg-sadurski', sub: 'riders', nameKey: 'shop_bg_sadurski_name', descKey: 'shop_bg_sadurski_desc', price: 1000 },
+        { id: 'rank-bg-parnitskyi', sub: 'riders', nameKey: 'shop_bg_parnitskyi_name', descKey: 'shop_bg_parnitskyi_desc', price: 1000, adminOnly: true }
     ],
     nicks: [
         { id: 'nick-effect-ice', nameKey: 'shop_nick_ice_name', descKey: 'shop_nick_ice_desc', price: 2000 },
@@ -7681,6 +7792,8 @@ const SHOP_DB = {
         { id: 'win-fireworks', nameKey: 'shop_win_fireworks_name', descKey: 'shop_win_fireworks_desc', price: 10000 }
     ]
 };
+CLUB_COLORS.forEach(c => SHOP_DB.backgrounds.push({ id: 'rank-bg-club-' + c.id, sub: 'clubs', name: c.club, colors: c.colors, price: 500 }));
+
 function openShopModal() {
     ensureProgressionStats();
     document.getElementById('mainMenuContainer').style.display = 'none';
@@ -7704,7 +7817,19 @@ function closeShopModal() {
     }, 300);
 }
 
+window.shopBgSub = window.shopBgSub || 'animated';
+window.switchShopBgSub = function(sub) {
+    window.shopBgSub = sub;
+    window.switchShopTab('backgrounds');
+};
+
 window.switchShopTab = function(tab) {
+    // Rozwijane podkategorie teł
+    const subMenu = document.getElementById('shopBgSubmenu');
+    if (subMenu) {
+        subMenu.style.display = tab === 'backgrounds' ? 'flex' : 'none';
+        subMenu.querySelectorAll('.shop-sub-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-sub') === window.shopBgSub));
+    }
     const btns = document.querySelectorAll('#shopModalOverlay .settings-tab-btn');
     btns.forEach(b => {
         if(b.getAttribute('onclick').includes(tab)) b.classList.add('active');
@@ -7722,7 +7847,7 @@ window.switchShopTab = function(tab) {
     else if (tab === 'emotes') { ownedArray = userStats.ownedEmotes; equipVar = 'equippedEmote'; equipVal = userStats[equipVar]; }
     else if (tab === 'wins') { ownedArray = userStats.ownedWins; equipVar = 'equippedWin'; equipVal = userStats[equipVar]; }
 
-    const visibleItems = (SHOP_DB[tab] || []).filter(item => (!item.isEvent || ownedArray.includes(item.id)) && (!item.adminOnly || window.isAdmin || ownedArray.includes(item.id)));
+    const visibleItems = (SHOP_DB[tab] || []).filter(item => (!item.isEvent || ownedArray.includes(item.id)) && (!item.adminOnly || window.isAdmin || ownedArray.includes(item.id)) && (tab !== 'backgrounds' || item.sub === window.shopBgSub));
     if (!visibleItems.length) {
         container.innerHTML = `<div class="text-dim text-center mt-20">${t('shopComingSoon')}</div>`;
         return;
@@ -7761,7 +7886,7 @@ window.switchShopTab = function(tab) {
         let customStyleClass = tab === 'nicks' ? item.id : '';
         let customBgClass = tab === 'backgrounds' ? item.id : '';
         let itemName = item.nameKey ? t(item.nameKey) : item.name;
-        let itemDesc = item.descKey ? t(item.descKey) : item.desc;
+        let itemDesc = item.colors ? t('shopClubDesc', { colors: clubColorsLabel(item.colors) }) : (item.descKey ? t(item.descKey) : item.desc);
         const isFrameTab = tab === 'frames';
         const isHelmetTab = tab === 'helmets';
 
