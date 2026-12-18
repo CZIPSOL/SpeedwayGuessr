@@ -5086,15 +5086,25 @@ body.seasonal-advent .menu-discord-btn {
 @media (max-width: 768px) { .shop-submenu { flex-direction: row; flex-wrap: wrap; margin: 4px 0 6px 0; padding-left: 0; border-left: none; } }
 
 /* ================= TYPER ================= */
-.typer-overlay { position: fixed; inset: 0; background: rgba(5, 8, 14, 0.78); z-index: 99990; display: none; align-items: center; justify-content: center; padding: 14px; backdrop-filter: blur(3px); }
-.typer-overlay.open { display: flex; }
-.typer-modal { width: 100%; max-width: 560px; max-height: 92vh; display: flex; flex-direction: column; background: linear-gradient(160deg, #1d2230, #141823); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 18px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6); overflow: hidden; }
+.typer-screen { align-content: stretch; align-items: stretch; min-height: 100vh; padding: 24px clamp(12px, 3vw, 48px); }
+.typer-main { display: flex; flex-direction: column; min-width: 0; max-height: calc(100vh - 48px); overflow: hidden; background: linear-gradient(160deg, rgba(29, 34, 48, 0.94), rgba(20, 24, 35, 0.94)); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 18px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45); }
 .typer-header { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
-.typer-header h2 { flex: 1; margin: 0; font-size: 18px; font-style: italic; color: var(--accent); letter-spacing: 0.5px; }
+.typer-header h2 { flex: 1; margin: 0; font-size: 20px; font-style: italic; color: var(--accent); letter-spacing: 0.5px; }
 .typer-back, .typer-close { background: rgba(255, 255, 255, 0.08); border: none; color: #fff; width: 36px; height: 36px; border-radius: 10px; font-size: 16px; cursor: pointer; }
 .typer-close:hover, .typer-back:hover { background: rgba(255, 255, 255, 0.16); }
 .typer-beta { font-size: 10px; background: #f39c12; color: #111; padding: 2px 7px; border-radius: 999px; font-style: normal; vertical-align: middle; }
-.typer-body { padding: 14px 16px 18px; overflow-y: auto; }
+.typer-body { flex: 1; min-height: 0; padding: 18px 20px 24px; overflow-y: auto; }
+.typer-sidebar { display: grid; grid-template-rows: minmax(180px, 0.8fr) minmax(260px, 1.2fr); gap: 16px; min-width: 0; min-height: 0; }
+.typer-side-card { display: flex; flex-direction: column; min-height: 0; padding: 18px; overflow: hidden; background: rgba(40, 40, 45, 0.68); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 18px; backdrop-filter: blur(12px); box-shadow: 0 14px 35px rgba(0, 0, 0, 0.35); }
+.typer-side-card h2 { margin: 0 0 14px; color: var(--accent); font-size: 17px; letter-spacing: 1px; }
+.typer-side-content { min-height: 0; flex: 1; overflow-y: auto; }
+.typer-upcoming-league { color: #fff; font-size: 14px; font-weight: 900; }
+.typer-upcoming-round { margin-top: 6px; color: var(--accent); font-size: 22px; font-weight: 900; }
+.typer-side-table-wrap { overflow: auto; }
+.typer-side-table { font-size: 12px; }
+.typer-side-table th, .typer-side-table td { padding: 8px 6px; }
+.typer-side-table td.nick { max-width: 190px; overflow-wrap: anywhere; }
+.typer-side-table th:last-child, .typer-side-table td:last-child { text-align: right; white-space: nowrap; }
 .typer-loading, .typer-empty, .typer-error { text-align: center; color: var(--text-dim); padding: 26px 8px; }
 .typer-error { color: #ff6b6b; }
 .typer-score { text-align: center; font-size: 13px; color: var(--text-dim); margin-bottom: 12px; }
@@ -5203,4 +5213,12 @@ body.seasonal-advent .menu-discord-btn {
 .typer-resline input { margin-top: 0 !important; text-align: center; }
 .typer-resleaders { margin-top: 6px; font-size: 12px; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
 .typer-res { padding: 8px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.08); display: block; grid-template-columns: none; }
+@media (max-width: 768px) {
+    .typer-screen { min-height: 100vh; }
+    .typer-main { max-height: none; min-height: 55vh; }
+    .typer-sidebar { grid-template-rows: auto auto; }
+    .typer-side-card { min-height: 180px; padding: 14px; }
+    .typer-side-card h2 { font-size: 15px; }
+    .typer-body { padding: 14px 12px 20px; }
+}
 @media (max-width: 480px) { .typer-leaders { grid-template-columns: 1fr; } .typer-question { flex-direction: column; align-items: stretch; } }

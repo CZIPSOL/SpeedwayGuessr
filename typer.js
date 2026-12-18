@@ -104,23 +104,33 @@
     }
     const readOrder = (ul) => Array.from(ul.querySelectorAll('li')).map((li) => li.dataset.team);
 
-    // ---------- okno ----------
+    // ---------- ekran ----------
     function ensureOverlay() {
         if (overlay) return overlay;
         overlay = document.createElement('div');
         overlay.id = 'typerOverlay';
-        overlay.className = 'typer-overlay';
+            overlay.className = 'typer-screen desktop-menu-wrapper';
+            overlay.style.display = 'none';
         overlay.innerHTML = `
-            <div class="typer-modal">
+                <section class="typer-main">
                 <div class="typer-header">
                     <button class="typer-back" id="typerBack" type="button" style="visibility:hidden">←</button>
                     <h2 id="typerTitle">TYPER</h2>
-                    <button class="typer-close" id="typerClose" type="button">✕</button>
+                        <button class="typer-close" id="typerClose" type="button" aria-label="Powrót do menu">✕</button>
                 </div>
                 <div id="typerBody" class="typer-body"></div>
-            </div>`;
+                </section>
+                <aside class="typer-sidebar">
+                    <section class="typer-side-card">
+                        <h2>NAJBLIŻSZE TYPOWANIE</h2>
+                        <div id="typerUpcoming" class="typer-side-content"><div class="typer-loading">Ładowanie...</div></div>
+                    </section>
+                    <section class="typer-side-card">
+                        <h2>AKTUALNA TABELA TYPERA</h2>
+                        <div id="typerSidebarRankBody" class="typer-side-content"><div class="typer-loading">Ładowanie...</div></div>
+                    </section>
+                </aside>`;
         document.body.appendChild(overlay);
-        overlay.addEventListener('click', (e) => { if (e.target === overlay) closeTyper(); });
         overlay.querySelector('#typerClose').addEventListener('click', closeTyper);
         overlay.querySelector('#typerBack').addEventListener('click', () => go(currentView === 'round' ? 'rounds' : 'menu'));
         return overlay;
@@ -135,18 +145,79 @@
         const res = await call('typerGetState');
         state = res;
         serverOffset = res.now - Date.now();
+        renderSidebar();
         return res;
     }
 
     async function openTyper() {
         ensureOverlay();
-        overlay.classList.add('open');
+        if (!previousMenuDisplays) {
+            const menuIds = ['mainMenuContainer', 'desktopMainMenu'];
+            const menus = menuIds.map((id) => document.getElementById(id)).filter(Boolean);
+            previousMenuDisplays = menus.map((menu) => ({ menu, display: menu.style.display }));
+        }
+        previousMenuDisplays.forEach(({ menu }) => { menu.style.display = 'none'; });
+        overlay.style.display = 'grid';
         setTitle('TYPER <span class="typer-beta">BETA</span>', false);
         body().innerHTML = '<div class="typer-loading">Ładowanie...</div>';
         try { await refresh(); go('menu'); }
-        catch (e) { body().innerHTML = `<div class="typer-error">${esc(errText(e))}</div>`; }
+        catch (e) {
+            const message = esc(errText(e));
+            body().innerHTML = `<div class="typer-error">${message}</div>`;
+            overlay.querySelector('#typerUpcoming').innerHTML = `<div class="typer-error">${message}</div>`;
+            overlay.querySelector('#typerSidebarRankBody').innerHTML = `<div class="typer-error">${message}</div>`;
+        }
     }
-    function closeTyper() { if (overlay) overlay.classList.remove('open'); }
+    let previousMenuDisplays = null;
+    function closeTyper() {
+        if (!overlay) return;
+        overlay.style.display = 'none';
+        (previousMenuDisplays || []).forEach(({ menu, display }) => { menu.style.display = display; });
+        previousMenuDisplays = null;
+    }
+
+    async function renderSidebar() {
+        const upcomingEl = overlay.querySelector('#typerUpcoming');
+        const rankingEl = overlay.querySelector('#typerSidebarRankBody');
+        const upcoming = state.rounds
+            .filter((round) => !round.resultsEntered && nowMs() <= round.deadline)
+            .sort((a, b) => a.deadline - b.deadline)[0];
+
+        upcomingEl.innerHTML = upcoming
+            ? `<div class="typer-upcoming-league">${esc(LEAGUE_LABELS[upcoming.league])}</div>
+                <div class="typer-upcoming-round">Kolejka ${upcoming.number}</div>
+                <div class="typer-hint">Typowanie do ${fmtDate(upcoming.deadline)}<br>Pozostało: ${fmtLeft(upcoming.deadline)}</div>
+                <button class="typer-save" type="button" data-typer-round="${esc(upcoming.id)}">PRZEJDŹ DO TYPOWANIA</button>`
+            : '<div class="typer-empty">Brak otwartych kolejek do typowania.</div>';
+
+        const roundButton = upcomingEl.querySelector('[data-typer-round]');
+        if (roundButton) roundButton.addEventListener('click', () => guardedGo('round', roundButton.dataset.typerRound));
+
+        rankingEl.innerHTML = '<div class="typer-loading">Ładowanie tabeli...</div>';
+        try {
+            const res = await call('typerGetRanking', { kind: 'total' });
+            let shown = 0, rank = 0, lastPoints = null;
+            const rows = [];
+            for (const row of res.rows) {
+                if (!row.isAdmin) {
+                    if (shown >= 5) break;
+                    shown++;
+                    if (row.total !== lastPoints) { rank = shown; lastPoints = row.total; }
+                }
+                rows.push(`<tr class="${row.isAdmin ? 'admin' : (row.isMe ? 'me' : '')}">
+                    <td>${row.isAdmin ? '–' : rank}</td>
+                    <td class="nick">${esc(row.nick)}${row.isAdmin ? ' <small>(admin)</small>' : ''}</td>
+                    <td><b>${row.total}</b></td>
+                </tr>`);
+            }
+            rankingEl.innerHTML = `<div class="typer-side-table-wrap"><table class="typer-table typer-side-table">
+                <thead><tr><th>#</th><th>Nick</th><th>Pkt</th></tr></thead>
+                <tbody>${rows.join('') || '<tr><td colspan="3">Brak wyników.</td></tr>'}</tbody>
+            </table></div>`;
+        } catch (e) {
+            rankingEl.innerHTML = `<div class="typer-error">${esc(errText(e))}</div>`;
+        }
+    }
 
     function go(view, arg) {
         currentView = view; viewArg = arg || null;
