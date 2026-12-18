@@ -7699,7 +7699,7 @@ window.claimMission = function(type, index) {
 // Style CSS (.rank-bg-club-<id>) tworzone są automatycznie z tej tabeli.
 // ==============================================
 const CLUB_HEX = {
-    white: '#f2f5fa', blue: '#1f5fd1', navy: '#13255a', red: '#d62828', yellow: '#f7c600',
+    white: '#f2f5fa', blue: '#1f5fd1', navy: '#13255a', red: '#d62828', yellow: '#f7c600', grey: '#808080',
     green: '#1c9a43', black: '#111418', orange: '#f28c1b'
 };
 const CLUB_COLORS = [
@@ -7740,7 +7740,7 @@ const CLUB_COLORS = [
 // przymiotniki polskie: "Biało-Niebieskie" (przedrostek dla wszystkich oprócz ostatniego, końcówka dla ostatniego)
 const CLUB_COLOR_PL = {
     white: ['Biało', 'Białe'], blue: ['Niebiesko', 'Niebieskie'], navy: ['Granatowo', 'Granatowe'], red: ['Czerwono', 'Czerwone'],
-    yellow: ['Żółto', 'Żółte'], green: ['Zielono', 'Zielone'], black: ['Czarno', 'Czarne'], orange: ['Pomarańczowo', 'Pomarańczowe']
+    yellow: ['Żółto', 'Żółte'], green: ['Zielono', 'Zielone'], black: ['Czarno', 'Czarne'], grey: ['Szaro', 'Szare'], orange: ['Pomarańczowo', 'Pomarańczowe']
 };
 function clubColorsLabel(colors) {
     if (typeof currentLang !== 'undefined' && currentLang === 'pl') {
