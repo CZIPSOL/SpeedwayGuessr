@@ -118,6 +118,7 @@ const i18n = {
         clr_yellow: "Żółte",
         clr_green: "Zielone",
         clr_black: "Czarne",
+        clr_grey: "Szare",
         clr_orange: "Pomarańczowe"
     },
     en: {
@@ -235,6 +236,7 @@ const i18n = {
         clr_yellow: "Yellow",
         clr_green: "Green",
         clr_black: "Black",
+        clr_grey: "Grey",
         clr_orange: "Orange"
     },
     sv: {
@@ -397,6 +399,7 @@ const i18n = {
         clr_yellow: "Gul",
         clr_green: "Grön",
         clr_black: "Svart",
+        clr_grey: "Grå",
         clr_orange: "Orange"
     },
     da: {
@@ -559,6 +562,7 @@ const i18n = {
         clr_yellow: "Gul",
         clr_green: "Grøn",
         clr_black: "Sort",
+        clr_grey: "Grå",
         clr_orange: "Orange"
     },
     de: {
@@ -721,6 +725,7 @@ const i18n = {
         clr_yellow: "Gelb",
         clr_green: "Grün",
         clr_black: "Schwarz",
+        clr_grey: "Grau",
         clr_orange: "Orange"
     },
     ru: {
@@ -883,6 +888,7 @@ const i18n = {
         clr_yellow: "Жёлтый",
         clr_green: "Зелёный",
         clr_black: "Чёрный",
+        clr_grey: "Серый",
         clr_orange: "Оранжевый"
     }
 };
