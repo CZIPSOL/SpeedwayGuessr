@@ -1,7 +1,8 @@
 // ==============================================
 // TYPER (beta) - klient
+// Układ jak w pozostałych trybach: LEWA strona (logo, karta gracza, przyciski, powrót) i PRAWA strona (panel roboczy).
 // - Typuj sezon: kolejność drużyn po całym sezonie (przeciągnij i upuść), 2 pkt za trafione miejsce
-// - Typuj rundę: dokładny wynik 4 meczów, lider każdej drużyny, pytanie TAK/NIE
+// - Typuj rundę: dokładny wynik meczów, lider każdej drużyny, pytanie TAK/NIE
 // - Ranking (administratorzy widoczni, ale poza klasyfikacją), regulamin, panel administratora
 // Dane, terminy i uprawnienia obsługuje serwer (functions/typer.js).
 // Teraz widoczny tylko dla administratora (kafelek ma klasę admin-only).
@@ -15,10 +16,13 @@
 
     let state = null;
     let serverOffset = 0;
-    let overlay = null;
-    let currentView = 'menu';
+    let screen = null;
+    let previousMenuDisplays = null;
+    let currentView = 'home';
     let viewArg = null;
     let roundLeague = null;
+    let rankData = null;          // { rows, participants, prize, myRank, at }
+    const admin = { tab: 'rounds', league: 'ekstraliga', edit: null, resId: null };
 
     const esc = (s) => (typeof escapeHTML === 'function' ? escapeHTML(s) : String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
     const nowMs = () => Date.now() + serverOffset;
@@ -41,6 +45,9 @@
     function fmtDate(ms) {
         if (ms === null || ms === undefined) return '-';
         return new Date(ms).toLocaleString('pl-PL', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    }
+    function fmtFull(ms) {
+        return new Date(ms).toLocaleString('pl-PL', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
     }
     function fmtLeft(ms) {
         const diff = ms - nowMs();
@@ -104,131 +111,136 @@
     }
     const readOrder = (ul) => Array.from(ul.querySelectorAll('li')).map((li) => li.dataset.team);
 
-    // ---------- ekran ----------
-    function ensureOverlay() {
-        if (overlay) return overlay;
-        overlay = document.createElement('div');
-        overlay.id = 'typerOverlay';
-            overlay.className = 'typer-screen desktop-menu-wrapper';
-            overlay.style.display = 'none';
-        overlay.innerHTML = `
-                <section class="typer-main">
-                <div class="typer-header">
-                    <button class="typer-back" id="typerBack" type="button" style="visibility:hidden">←</button>
-                    <h2 id="typerTitle">TYPER</h2>
-                        <button class="typer-close" id="typerClose" type="button" aria-label="Powrót do menu">✕</button>
+    // ---------- ekran (taki sam układ jak w pozostałych trybach, wstawiony PRZED stopką) ----------
+    function ensureScreen() {
+        if (screen) return screen;
+        screen = document.createElement('div');
+        screen.id = 'typerOverlay';
+        screen.className = 'desktop-menu-wrapper typer-screen';
+        screen.style.display = 'none';
+        screen.innerHTML = `
+            <div class="desktop-left">
+                <h1 class="desktop-logo" style="margin-bottom: 20px;">
+                    <i style="color: #f39c12;">TYPER</i><br>
+                    <span class="logo-sub">TYPUJ I WYGRYWAJ <span class="typer-beta">BETA</span></span>
+                </h1>
+                <div class="typer-card" id="typerCard"></div>
+                <nav class="desktop-nav" id="typerNav"></nav>
+                <div class="desktop-footer-links">
+                    <span id="typerExit">🔙 POWRÓT DO MENU GŁÓWNEGO</span>
                 </div>
-                <div id="typerBody" class="typer-body"></div>
-                </section>
-                <aside class="typer-sidebar">
-                    <section class="typer-side-card">
-                        <h2>NAJBLIŻSZE TYPOWANIE</h2>
-                        <div id="typerUpcoming" class="typer-side-content"><div class="typer-loading">Ładowanie...</div></div>
-                    </section>
-                    <section class="typer-side-card">
-                        <h2>AKTUALNA TABELA TYPERA</h2>
-                        <div id="typerSidebarRankBody" class="typer-side-content"><div class="typer-loading">Ładowanie...</div></div>
-                    </section>
-                </aside>`;
-        document.body.appendChild(overlay);
-        overlay.querySelector('#typerClose').addEventListener('click', closeTyper);
-        overlay.querySelector('#typerBack').addEventListener('click', () => go(currentView === 'round' ? 'rounds' : 'menu'));
-        return overlay;
+            </div>
+            <div class="desktop-right">
+                <div class="desktop-leaderboard-panel typer-panel">
+                    <div class="typer-panel-head">
+                        <button class="typer-back" id="typerBack" type="button" aria-label="Wróć">←</button>
+                        <h2 id="typerTitle">TYPER</h2>
+                    </div>
+                    <div id="typerBody" class="typer-body"></div>
+                </div>
+            </div>`;
+        const footer = document.querySelector('footer.app-footer') || document.querySelector('footer');
+        if (footer && footer.parentNode) footer.parentNode.insertBefore(screen, footer);   // tryb leży NAD stopką
+        else document.body.appendChild(screen);
+        screen.querySelector('#typerExit').addEventListener('click', closeTyper);
+        screen.querySelector('#typerBack').addEventListener('click', () => go(backTarget()));
+        return screen;
+    }
+    const body = () => screen.querySelector('#typerBody');
+    function backTarget() {
+        if (currentView === 'round') return 'rounds';
+        return 'home';
     }
     function setTitle(text, showBack) {
-        overlay.querySelector('#typerTitle').innerHTML = text;
-        overlay.querySelector('#typerBack').style.visibility = showBack ? 'visible' : 'hidden';
+        screen.querySelector('#typerTitle').innerHTML = text;
+        screen.querySelector('#typerBack').style.visibility = showBack ? 'visible' : 'hidden';
     }
-    const body = () => overlay.querySelector('#typerBody');
+
+    const NAV = [
+        { id: 'season', label: 'TYPUJ SEZON 🏆' },
+        { id: 'rounds', label: 'TYPUJ RUNDĘ 🎯' },
+        { id: 'ranking', label: 'RANKING 📊' },
+        { id: 'rules', label: 'REGULAMIN 📜' },
+        { divider: true, admin: true },
+        { id: 'admin', label: 'PANEL ADMINA ⚙️', admin: true },
+    ];
+    function navFor(view) { return { season: 'season', rounds: 'rounds', round: 'rounds', ranking: 'ranking', rules: 'rules', admin: 'admin' }[view] || ''; }
+
+    function renderLeft() {
+        const nick = (typeof playerNickname !== 'undefined' && playerNickname) ? esc(playerNickname) : 'GRACZ';
+        const badge = (typeof getMiniClubBadge === 'function' && typeof userStats !== 'undefined' && userStats && userStats.favoriteClub) ? getMiniClubBadge(userStats.favoriteClub) : '';
+        const sc = state && state.myScore;
+        const place = rankData && rankData.myRank ? rankData.myRank : '-';
+        screen.querySelector('#typerCard').innerHTML = `
+            <span class="typer-card-nick">${nick}${badge}</span>
+            <div class="typer-card-stats">
+                <div><span>Punkty</span><b style="color:#00ff66">${sc ? (sc.total || 0) : 0}</b></div>
+                <div><span>Miejsce</span><b>${place}</b></div>
+                <div><span>Pula TOP 3</span><b style="color:#f39c12">${state ? state.prize : 50} zł</b></div>
+            </div>`;
+        const active = navFor(currentView);
+        screen.querySelector('#typerNav').innerHTML = NAV.filter((n) => !n.admin || (state && state.isAdmin)).map((n) => n.divider
+            ? '<div class="nav-divider"></div>'
+            : `<div class="nav-item"><div class="nav-main${n.id === active ? ' typer-nav-active' : ''}" data-go="${n.id}"><i>${n.label}</i></div></div>`).join('');
+        screen.querySelectorAll('#typerNav [data-go]').forEach((el) => el.addEventListener('click', () => {
+            const v = el.dataset.go;
+            if (v === 'season' || v === 'rounds') guardedGo(v); else go(v);
+        }));
+    }
 
     async function refresh() {
         const res = await call('typerGetState');
         state = res;
         serverOffset = res.now - Date.now();
-        renderSidebar();
+        return res;
+    }
+
+    async function loadRank(kind) {
+        const res = await call('typerGetRanking', { kind: kind || 'total' });
+        let place = 0, shown = 0, last = null, mine = null;
+        res.rows.forEach((r) => {
+            if (r.isAdmin) return;
+            shown++;
+            if (r.total !== last) { place = shown; last = r.total; }
+            if (r.isMe) mine = place;
+        });
+        if ((kind || 'total') === 'total') rankData = { rows: res.rows, participants: res.participants, prize: res.prize, myRank: mine, at: Date.now() };
         return res;
     }
 
     async function openTyper() {
-        ensureOverlay();
+        ensureScreen();
         if (!previousMenuDisplays) {
-            const menuIds = ['mainMenuContainer', 'desktopMainMenu'];
-            const menus = menuIds.map((id) => document.getElementById(id)).filter(Boolean);
-            previousMenuDisplays = menus.map((menu) => ({ menu, display: menu.style.display }));
+            previousMenuDisplays = ['mainMenuContainer', 'desktopMainMenu'].map((id) => document.getElementById(id)).filter(Boolean).map((menu) => ({ menu, display: menu.style.display }));
         }
         previousMenuDisplays.forEach(({ menu }) => { menu.style.display = 'none'; });
-        overlay.style.display = 'grid';
-        setTitle('TYPER <span class="typer-beta">BETA</span>', false);
+        screen.style.display = 'flex';
+        window.scrollTo(0, 0);
+        setTitle('TYPER', false);
         body().innerHTML = '<div class="typer-loading">Ładowanie...</div>';
-        try { await refresh(); go('menu'); }
-        catch (e) {
-            const message = esc(errText(e));
-            body().innerHTML = `<div class="typer-error">${message}</div>`;
-            overlay.querySelector('#typerUpcoming').innerHTML = `<div class="typer-error">${message}</div>`;
-            overlay.querySelector('#typerSidebarRankBody').innerHTML = `<div class="typer-error">${message}</div>`;
-        }
+        try { await refresh(); go('home'); }
+        catch (e) { body().innerHTML = `<div class="typer-error">${esc(errText(e))}</div>`; }
     }
-    let previousMenuDisplays = null;
     function closeTyper() {
-        if (!overlay) return;
-        overlay.style.display = 'none';
+        if (!screen) return;
+        screen.style.display = 'none';
         (previousMenuDisplays || []).forEach(({ menu, display }) => { menu.style.display = display; });
         previousMenuDisplays = null;
-    }
-
-    async function renderSidebar() {
-        const upcomingEl = overlay.querySelector('#typerUpcoming');
-        const rankingEl = overlay.querySelector('#typerSidebarRankBody');
-        const upcoming = state.rounds
-            .filter((round) => !round.resultsEntered && nowMs() <= round.deadline)
-            .sort((a, b) => a.deadline - b.deadline)[0];
-
-        upcomingEl.innerHTML = upcoming
-            ? `<div class="typer-upcoming-league">${esc(LEAGUE_LABELS[upcoming.league])}</div>
-                <div class="typer-upcoming-round">Kolejka ${upcoming.number}</div>
-                <div class="typer-hint">Typowanie do ${fmtDate(upcoming.deadline)}<br>Pozostało: ${fmtLeft(upcoming.deadline)}</div>
-                <button class="typer-save" type="button" data-typer-round="${esc(upcoming.id)}">PRZEJDŹ DO TYPOWANIA</button>`
-            : '<div class="typer-empty">Brak otwartych kolejek do typowania.</div>';
-
-        const roundButton = upcomingEl.querySelector('[data-typer-round]');
-        if (roundButton) roundButton.addEventListener('click', () => guardedGo('round', roundButton.dataset.typerRound));
-
-        rankingEl.innerHTML = '<div class="typer-loading">Ładowanie tabeli...</div>';
-        try {
-            const res = await call('typerGetRanking', { kind: 'total' });
-            let shown = 0, rank = 0, lastPoints = null;
-            const rows = [];
-            for (const row of res.rows) {
-                if (!row.isAdmin) {
-                    if (shown >= 5) break;
-                    shown++;
-                    if (row.total !== lastPoints) { rank = shown; lastPoints = row.total; }
-                }
-                rows.push(`<tr class="${row.isAdmin ? 'admin' : (row.isMe ? 'me' : '')}">
-                    <td>${row.isAdmin ? '–' : rank}</td>
-                    <td class="nick">${esc(row.nick)}${row.isAdmin ? ' <small>(admin)</small>' : ''}</td>
-                    <td><b>${row.total}</b></td>
-                </tr>`);
-            }
-            rankingEl.innerHTML = `<div class="typer-side-table-wrap"><table class="typer-table typer-side-table">
-                <thead><tr><th>#</th><th>Nick</th><th>Pkt</th></tr></thead>
-                <tbody>${rows.join('') || '<tr><td colspan="3">Brak wyników.</td></tr>'}</tbody>
-            </table></div>`;
-        } catch (e) {
-            rankingEl.innerHTML = `<div class="typer-error">${esc(errText(e))}</div>`;
-        }
+        window.scrollTo(0, 0);
     }
 
     function go(view, arg) {
         currentView = view; viewArg = arg || null;
-        const fn = { menu: viewMenu, rules: viewRules, season: viewSeason, rounds: viewRounds, round: viewRound, ranking: viewRanking, admin: viewAdmin }[view];
+        renderLeft();
+        const fn = { home: viewHome, rules: viewRules, season: viewSeason, rounds: viewRounds, round: viewRound, ranking: viewRanking, admin: viewAdmin }[view];
         if (fn) fn();
+        body().scrollTop = 0;
     }
 
     // wejście do typowania wymaga konta Google i akceptacji regulaminu
     function guardedGo(view, arg) {
         if (!state.isAdmin && state.provider !== 'google.com') {
-            setTitle('TYPER', true);
+            currentView = view; renderLeft(); setTitle('TYPER', true);
             body().innerHTML = '<div class="typer-empty">Aby wziąć udział w Typerze, zaloguj się kontem Google (Profil → Zaloguj przez Google).</div>';
             return;
         }
@@ -236,30 +248,53 @@
         go(view, arg);
     }
 
-    // ---------- menu ----------
-    function viewMenu() {
-        setTitle('TYPER <span class="typer-beta">BETA</span>', false);
+    // ---------- strona główna trybu ----------
+    function viewHome() {
+        setTitle('TYPER – START', false);
         const c = state.config;
         const seasonOpen = nowMs() <= c.seasonDeadline && !c.seasonFinalized;
-        const openRounds = state.rounds.filter((r) => nowMs() <= r.deadline).length;
-        const seasonSub = seasonOpen ? `Do ${fmtDate(c.seasonDeadline)} (za ${fmtLeft(c.seasonDeadline)})` : 'Typowanie sezonu zamknięte';
-        const sc = state.myScore;
+        const upcoming = state.rounds.filter((r) => !r.resultsEntered && nowMs() <= r.deadline).sort((a, b) => a.deadline - b.deadline)[0];
         const discord = state.discord && state.discord.linked
             ? `Discord: połączono${state.discord.username ? ' (' + esc(state.discord.username) + ')' : ''} ✔`
             : 'Zalecane: połącz konto Discord w profilu (łatwiejszy kontakt w sprawie nagrody).';
         body().innerHTML = `
             <div class="typer-prize">💰 Pula nagród dla TOP 3: <b>${state.prize} zł</b> · uczestników: ${state.participants}<br><small>50 os. → 100 zł, 100 os. → 200 zł (maksimum)</small></div>
-            <div class="typer-score">${sc ? `Twoje punkty: <b>${sc.total || 0}</b> (sezon ${sc.seasonPoints || 0}, kolejki ${sc.roundPoints || 0})` : 'Nie masz jeszcze punktów'}</div>
-            <button class="typer-menu-btn" data-go="season"><span class="ico">🏆</span><span><b>TYPUJ SEZON</b><small>${esc(seasonSub)}</small></span></button>
-            <button class="typer-menu-btn" data-go="rounds"><span class="ico">🎯</span><span><b>TYPUJ RUNDĘ</b><small>${openRounds ? `Otwarte kolejki: ${openRounds}` : 'Brak otwartych kolejek'}</small></span></button>
-            <button class="typer-menu-btn" data-go="ranking"><span class="ico">📊</span><span><b>RANKING</b><small>Klasyfikacja typerów</small></span></button>
-            <button class="typer-menu-btn" data-go="rules"><span class="ico">📜</span><span><b>REGULAMIN</b><small>${state.accepted ? 'Zaakceptowany ✔' : 'Wymaga akceptacji przed typowaniem'}</small></span></button>
-            ${state.isAdmin ? '<button class="typer-menu-btn admin" data-go="admin"><span class="ico">⚙️</span><span><b>PANEL ADMINA</b><small>Kolejki, wyniki, ustawienia sezonu</small></span></button>' : ''}
+            ${state.accepted ? '' : '<div class="typer-warn">Przed typowaniem zaakceptuj regulamin. <button class="typer-small" id="homeRules" type="button">Czytaj regulamin</button></div>'}
+            <div class="typer-home-grid">
+                <section class="typer-tile">
+                    <h3>NAJBLIŻSZE TYPOWANIE</h3>
+                    ${upcoming
+                        ? `<div class="typer-upcoming-league">${esc(LEAGUE_LABELS[upcoming.league])}</div><div class="typer-upcoming-round">Kolejka ${upcoming.number}</div>
+                           <div class="typer-hint">Do ${fmtDate(upcoming.deadline)} · pozostało ${fmtLeft(upcoming.deadline)}</div>
+                           <button class="typer-save" id="homeRound" type="button">PRZEJDŹ DO TYPOWANIA</button>`
+                        : '<div class="typer-empty">Brak otwartych kolejek do typowania.</div>'}
+                </section>
+                <section class="typer-tile">
+                    <h3>TYPOWANIE SEZONU</h3>
+                    <div class="typer-upcoming-league">Sezon ${esc(c.seasonName)}</div>
+                    <div class="typer-hint">${seasonOpen ? `Do ${fmtDate(c.seasonDeadline)} · pozostało ${fmtLeft(c.seasonDeadline)}` : 'Typowanie sezonu zamknięte'}</div>
+                    <button class="typer-save" id="homeSeason" type="button">${seasonOpen ? 'USTAW TABELĘ' : 'ZOBACZ SWÓJ TYP'}</button>
+                </section>
+            </div>
+            <section class="typer-tile" style="margin-top:12px">
+                <h3>AKTUALNA TABELA TYPERA</h3>
+                <div id="homeRank"><div class="typer-loading">Ładowanie tabeli...</div></div>
+            </section>
             <div class="typer-hint" style="margin-top:12px">${discord}</div>`;
-        body().querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => {
-            const v = b.dataset.go;
-            if (v === 'season' || v === 'rounds') guardedGo(v); else go(v);
-        }));
+        const r = body().querySelector('#homeRound'); if (r) r.addEventListener('click', () => guardedGo('round', upcoming.id));
+        body().querySelector('#homeSeason').addEventListener('click', () => guardedGo('season'));
+        const ru = body().querySelector('#homeRules'); if (ru) ru.addEventListener('click', () => go('rules'));
+        loadRank('total').then((res) => {
+            renderLeft();
+            let place = 0, shown = 0, last = null; const rows = [];
+            for (const row of res.rows) {
+                if (!row.isAdmin) { if (shown >= 5) break; shown++; if (row.total !== last) { place = shown; last = row.total; } }
+                rows.push(`<tr class="${row.isAdmin ? 'admin' : (row.isMe ? 'me' : '')}"><td>${row.isAdmin ? '–' : place}</td><td class="nick">${esc(row.nick)}${row.isAdmin ? ' <small>(admin)</small>' : ''}</td><td><b>${row.total}</b></td></tr>`);
+            }
+            const el = body().querySelector('#homeRank'); if (!el) return;
+            el.innerHTML = `<table class="typer-table"><thead><tr><th>#</th><th>Nick</th><th>Pkt</th></tr></thead><tbody>${rows.join('') || '<tr><td colspan="3">Brak wyników.</td></tr>'}</tbody></table><button class="typer-small" id="homeFull" type="button" style="margin-top:8px">Pełny ranking →</button>`;
+            el.querySelector('#homeFull').addEventListener('click', () => go('ranking'));
+        }).catch((e) => { const el = body().querySelector('#homeRank'); if (el) el.innerHTML = `<div class="typer-error">${esc(errText(e))}</div>`; });
     }
 
     // ---------- regulamin ----------
@@ -330,7 +365,7 @@
             try {
                 await call('typerAcceptRules', { version: state.rulesVersion });
                 state.accepted = true; toast('Regulamin zaakceptowany ✔', 'success');
-                go(arg.next || 'menu', arg.nextArg);
+                go(arg.next || 'home', arg.nextArg);
             } catch (e) { toast(errText(e), 'error'); btn.disabled = false; }
         });
     }
@@ -478,7 +513,8 @@
         body().innerHTML = `<div class="typer-tabs">${tab('total', 'OGÓLNY')}${tab('season', 'SEZON')}${tab('rounds', 'KOLEJKI')}</div><div id="typerRankBody" class="typer-loading">Ładowanie...</div>`;
         body().querySelectorAll('.typer-tab').forEach((b) => b.addEventListener('click', () => { viewArg = b.dataset.kind; viewRanking(b.dataset.kind); }));
         try {
-            const res = await call('typerGetRanking', { kind });
+            const res = await loadRank(kind);
+            renderLeft();
             const col = { total: 'total', season: 'seasonPoints', rounds: 'roundPoints' }[kind];
             // miejsca przyznajemy tylko graczom (admin jest widoczny, ale bez numeru); remisy dzielą miejsce
             let rank = 0, shown = 0, lastPts = null;
@@ -489,11 +525,14 @@
                 const medal = rank === 1 ? '🥇 ' : (rank === 2 ? '🥈 ' : (rank === 3 ? '🥉 ' : ''));
                 return `<tr class="${r.isMe ? 'me' : ''}"><td>${medal}${rank}</td><td class="nick">${esc(r.nick)}</td><td>${r.rounds}</td><td><b>${r[col]}</b></td></tr>`;
             }).join('');
-            body().querySelector('#typerRankBody').outerHTML = `<div class="typer-prize" style="margin-bottom:10px">💰 Pula dla TOP 3: <b>${res.prize} zł</b> · uczestników: ${res.participants}</div><table class="typer-table"><thead><tr><th>#</th><th>Nick</th><th>Kolejki</th><th>Pkt</th></tr></thead><tbody>${rows || '<tr><td colspan="4">Brak wyników.</td></tr>'}</tbody></table>`;
-        } catch (e) { body().querySelector('#typerRankBody').innerHTML = esc(errText(e)); }
+            const el = body().querySelector('#typerRankBody');
+            if (el) el.outerHTML = `<div class="typer-prize" style="margin-bottom:10px">💰 Pula dla TOP 3: <b>${res.prize} zł</b> · uczestników: ${res.participants}</div><table class="typer-table"><thead><tr><th>#</th><th>Nick</th><th>Kolejki</th><th>Pkt</th></tr></thead><tbody>${rows || '<tr><td colspan="4">Brak wyników.</td></tr>'}</tbody></table>`;
+        } catch (e) { const el = body().querySelector('#typerRankBody'); if (el) el.innerHTML = esc(errText(e)); }
     }
 
-    // ---------- panel administratora ----------
+    // ==============================================
+    // PANEL ADMINA (prostszy: 4 zakładki, składy zapamiętywane)
+    // ==============================================
     const teamLines = (teams) => (teams || []).map((t) => `${t.name} | ${t.short}`).join('\n');
     function parseTeams(text) {
         return text.split('\n').map((l) => l.trim()).filter(Boolean).map((line) => {
@@ -502,152 +541,210 @@
         });
     }
     const csv = (s) => String(s || '').split(',').map((x) => x.trim()).filter(Boolean);
-
-    function matchRowHtml(l, i, m) {
-        const names = (state.config.teams[l] || []).map((t) => t.name);
-        const opts = (sel) => '<option value="">- drużyna -</option>' + names.map((n) => `<option value="${esc(n)}" ${n === sel ? 'selected' : ''}>${esc(n)}</option>`).join('');
-        return `<div class="typer-mrow" data-i="${i}">
-            <div class="typer-row"><label>Gospodarz<select class="m-home">${opts(m && m.home)}</select></label><label>Gość<select class="m-away">${opts(m && m.away)}</select></label></div>
-            <label>Skład gospodarzy (po przecinku)<input class="m-hr" value="${esc(m ? m.homeRiders.join(', ') : '')}" placeholder="Holder, Przedpełski, Lambert"></label>
-            <label>Skład gości (po przecinku)<input class="m-ar" value="${esc(m ? m.awayRiders.join(', ') : '')}"></label>
-            <label>Pytanie TAK/NIE (opcjonalnie)<input class="m-q" value="${esc(m ? m.question : '')}" placeholder="Czy zawodnik XYZ zdobędzie więcej niż 5 pkt (bez bonusów)?"></label></div>`;
-    }
+    const rosterOf = (team) => ((state.config.rosters || {})[team] || []).join(', ');
 
     function viewAdmin() {
-        setTitle('PANEL ADMINA', true);
-        const c = state.config;
-        const teamsArea = (l) => `<label>${esc(LEAGUE_LABELS[l])} (wiersz: Nazwa | SKR)<textarea id="adminTeams_${l}" rows="8">${esc(teamLines(c.teams[l]))}</textarea></label>`;
-        const roundOptions = state.rounds.map((r) => `<option value="${r.id}">${esc(LEAGUE_LABELS[r.league])} - kolejka ${r.number}</option>`).join('');
+        setTitle('PANEL ADMINA ⚙️', true);
+        const tabs = [['rounds', 'KOLEJKI'], ['results', 'WYNIKI'], ['season', 'KONIEC SEZONU'], ['settings', 'USTAWIENIA']];
         body().innerHTML = `
-            <div class="typer-prize" style="margin-bottom:10px">Uczestników: ${state.participants} · pula: ${state.prize} zł</div>
-            <details class="typer-admin" open><summary>1. Ustawienia sezonu i drużyny</summary>
-                <label>Nazwa sezonu<input id="adminSeasonName" value="${esc(c.seasonName)}"></label>
-                <label>Termin typowania sezonu<input id="adminSeasonDeadline" type="datetime-local" step="1" value="${toLocalInput(c.seasonDeadline)}"></label>
-                ${LEAGUE_ORDER.map(teamsArea).join('')}
-                <label class="typer-check"><input type="checkbox" id="adminPublic" ${c.publicBeta ? 'checked' : ''}> Typer otwarty dla wszystkich graczy (poza betą)</label>
-                <button class="typer-save" id="adminSaveConfig">ZAPISZ USTAWIENIA</button>
-            </details>
-            <details class="typer-admin"><summary>2. Dodaj / edytuj kolejkę</summary>
-                <div class="typer-row"><label>Wczytaj istniejącą<select id="adminRoundSel"><option value="">- nowa -</option>${roundOptions}</select></label>
-                <label>Liga<select id="adminRoundLeague">${LEAGUE_ORDER.map((l) => `<option value="${l}">${esc(LEAGUE_LABELS[l])}</option>`).join('')}</select></label>
-                <label>Numer<input id="adminRoundNumber" type="number" min="1" max="60" value="1"></label></div>
-                <label>Data pierwszego meczu kolejki<input id="adminRoundDate" type="datetime-local"></label>
-                <label>Termin typowania (domyślnie 23:59:59 dnia poprzedzającego mecz)<input id="adminRoundDeadline" type="datetime-local" step="1"></label>
-                <div id="adminMatches"></div>
-                <div class="typer-row"><button type="button" class="typer-small" id="adminAddMatch">+ dodaj mecz</button></div>
-                <div class="typer-row"><button class="typer-save" id="adminSaveRound">ZAPISZ KOLEJKĘ</button><button class="typer-small danger" id="adminDeleteRound">Usuń kolejkę</button></div>
-            </details>
-            <details class="typer-admin"><summary>3. Wyniki kolejki (wynik, liderzy, odpowiedź)</summary>
-                <label>Kolejka<select id="adminResSel"><option value="">- wybierz -</option>${roundOptions}</select></label>
-                <div id="adminResRows"></div>
-                <button class="typer-save" id="adminSaveResults" style="display:none">ZAPISZ WYNIKI I PRZELICZ PUNKTY</button>
-            </details>
-            <details class="typer-admin"><summary>4. Koniec sezonu (tabele końcowe)</summary>
-                <div class="typer-hint">Ułóż końcowe tabele (przeciągnij) i przelicz punkty za typy sezonu.</div>
-                ${LEAGUE_ORDER.filter((l) => (c.teams[l] || []).length).map((l) => `<div class="typer-league"><h3>${esc(LEAGUE_LABELS[l])}</h3>${listHtml(l, (c.finalStandings && c.finalStandings[l]) || c.teams[l].map((x) => x.name), c.teams[l], false, null)}</div>`).join('')}
-                <button class="typer-save" id="adminFinalize">ZAKOŃCZ SEZON I PRZELICZ</button>
-            </details>
-            <details class="typer-admin"><summary>5. Podsumowanie</summary>
-                <button class="typer-small" id="adminOverview">Pokaż statystyki</button><pre id="adminOverviewOut"></pre>
-            </details>`;
-        const $ = (id) => body().querySelector('#' + id);
-        body().querySelectorAll('.typer-sortable').forEach((ul) => makeSortable(ul));
+            <div class="typer-tabs typer-admin-tabs">${tabs.map(([k, l]) => `<button class="typer-tab${admin.tab === k ? ' active' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>
+            <div id="adminContent"></div>`;
+        body().querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { admin.tab = b.dataset.tab; admin.edit = null; viewAdmin(); }));
+        const area = body().querySelector('#adminContent');
+        ({ rounds: adminRounds, results: adminResults, season: adminSeason, settings: adminSettings }[admin.tab])(area);
+    }
 
-        $('adminSaveConfig').addEventListener('click', async () => {
-            const teams = {};
-            LEAGUE_ORDER.forEach((l) => { teams[l] = parseTeams($('adminTeams_' + l).value); });
-            const dl = fromLocalInput($('adminSeasonDeadline').value);
-            if (dl === null) { toast('Ustaw termin typowania sezonu', 'error'); return; }
-            try {
-                await call('typerAdminSaveConfig', { seasonName: $('adminSeasonName').value, seasonDeadline: dl, teams, publicBeta: $('adminPublic').checked });
-                await refresh(); toast('Zapisano ustawienia ✔', 'success'); viewAdmin();
-            } catch (e) { toast(errText(e), 'error'); }
+    // ---- zakładka KOLEJKI: lista + edytor ----
+    function adminRounds(area) {
+        if (admin.edit) { adminRoundEditor(area); return; }
+        const chips = LEAGUE_ORDER.map((l) => `<button class="typer-tab${admin.league === l ? ' active' : ''}" data-l="${l}">${esc(LEAGUE_LABELS[l])}</button>`).join('');
+        const list = state.rounds.filter((r) => r.league === admin.league).map((r) => `
+            <div class="typer-admin-round">
+                <div><b>Kolejka ${r.number}</b><small>Termin: ${fmtDate(r.deadline)} · mecze: ${r.matches.length} · wyniki: ${r.resultsEntered ? '✔' : '—'}</small></div>
+                <div class="btns"><button class="typer-small" data-act="edit" data-id="${r.id}">✏️ Edytuj</button><button class="typer-small" data-act="res" data-id="${r.id}">📝 Wyniki</button><button class="typer-small danger" data-act="del" data-id="${r.id}">🗑️</button></div>
+            </div>`).join('');
+        area.innerHTML = `
+            <div class="typer-tabs">${chips}</div>
+            <button class="typer-save" id="adminNewRound" type="button">＋ NOWA KOLEJKA (${esc(LEAGUE_LABELS[admin.league])})</button>
+            <div class="typer-admin-list">${list || '<div class="typer-empty">Brak kolejek w tej lidze. Dodaj pierwszą przyciskiem powyżej.</div>'}</div>`;
+        area.querySelectorAll('[data-l]').forEach((b) => b.addEventListener('click', () => { admin.league = b.dataset.l; viewAdmin(); }));
+        area.querySelector('#adminNewRound').addEventListener('click', () => { admin.edit = { id: null }; viewAdmin(); });
+        area.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', async () => {
+            const id = b.dataset.id;
+            if (b.dataset.act === 'edit') { admin.edit = { id }; viewAdmin(); }
+            else if (b.dataset.act === 'res') { admin.tab = 'results'; admin.resId = id; viewAdmin(); }
+            else if (confirm('Usunąć kolejkę wraz z typami graczy i punktami?')) {
+                try { await call('typerAdminDeleteRound', { roundId: id }); await refresh(); toast('Usunięto kolejkę', 'success'); viewAdmin(); }
+                catch (e) { toast(errText(e), 'error'); }
+            }
+        }));
+    }
+
+    function matchCardHtml(league, m) {
+        const names = (state.config.teams[league] || []).map((t) => t.name);
+        const opts = (sel) => '<option value="">- drużyna -</option>' + names.map((n) => `<option value="${esc(n)}" ${n === sel ? 'selected' : ''}>${esc(n)}</option>`).join('');
+        return `<div class="typer-mrow">
+            <div class="typer-mrow-head"><select class="m-home">${opts(m && m.home)}</select><span>vs</span><select class="m-away">${opts(m && m.away)}</select></div>
+            <label>Skład gospodarzy<input class="m-hr" value="${esc(m ? m.homeRiders.join(', ') : '')}" placeholder="wybierz drużynę - skład uzupełni się sam"></label>
+            <label>Skład gości<input class="m-ar" value="${esc(m ? m.awayRiders.join(', ') : '')}" placeholder="wybierz drużynę - skład uzupełni się sam"></label>
+            <label class="typer-check"><input type="checkbox" class="m-qt" ${m && m.question ? 'checked' : ''}> Dodaj pytanie TAK/NIE</label>
+            <input class="m-q" value="${esc(m ? m.question : '')}" placeholder="np. Czy XYZ zdobędzie więcej niż 5 pkt (bez bonusów)?" style="${m && m.question ? '' : 'display:none'}">
+        </div>`;
+    }
+
+    function adminRoundEditor(area) {
+        const existing = admin.edit.id ? state.rounds.find((r) => r.id === admin.edit.id) : null;
+        const league = existing ? existing.league : admin.league;
+        const nums = state.rounds.filter((r) => r.league === league).map((r) => r.number);
+        const number = existing ? existing.number : (nums.length ? Math.max(...nums) + 1 : 1);
+        const matches = existing ? existing.matches : [null, null, null, null];
+        area.innerHTML = `
+            <div class="typer-editor-title">${existing ? 'Edycja' : 'Nowa'} kolejka · ${esc(LEAGUE_LABELS[league])}</div>
+            <div class="typer-row">
+                ${existing ? '' : `<label>Liga<select id="edLeague">${LEAGUE_ORDER.map((l) => `<option value="${l}" ${l === league ? 'selected' : ''}>${esc(LEAGUE_LABELS[l])}</option>`).join('')}</select></label>`}
+                <label>Numer kolejki<input id="edNumber" type="number" min="1" max="60" value="${number}" ${existing ? 'readonly' : ''}></label>
+            </div>
+            <label>1. Kiedy zaczyna się pierwszy mecz kolejki?<input id="edDate" type="datetime-local"></label>
+            <label>2. Typowanie zamykamy:<input id="edDeadline" type="datetime-local" step="1" value="${existing ? toLocalInput(existing.deadline) : ''}"></label>
+            <div class="typer-hint" id="edPreview">${existing ? 'Typowanie do: ' + esc(fmtFull(existing.deadline)) : 'Termin policzy się sam: 23:59:59 dnia przed pierwszym meczem.'}</div>
+            <div class="typer-editor-title" style="margin-top:14px">3. Mecze kolejki</div>
+            <div id="edMatches">${matches.map((m) => matchCardHtml(league, m)).join('')}</div>
+            <div class="typer-row"><button type="button" class="typer-small" id="edAdd">＋ dodaj mecz</button></div>
+            <div class="typer-row"><button class="typer-save" id="edSave" type="button">ZAPISZ KOLEJKĘ</button><button class="typer-small" id="edCancel" type="button">Anuluj</button></div>`;
+        const $ = (id) => area.querySelector('#' + id);
+        const curLeague = () => (existing ? existing.league : $('edLeague').value);
+
+        const updatePreview = () => { const ms = fromLocalInput($('edDeadline').value); $('edPreview').textContent = ms === null ? '' : 'Typowanie do: ' + fmtFull(ms); };
+        $('edDate').addEventListener('change', () => {
+            const ms = fromLocalInput($('edDate').value);
+            if (ms !== null) { $('edDeadline').value = toLocalInput(dayBefore2359(ms)); updatePreview(); }
         });
+        $('edDeadline').addEventListener('change', updatePreview);
 
-        // --- kolejka ---
-        let matchCount = 0;
-        const renderMatches = (list) => {
-            const l = $('adminRoundLeague').value;
-            const rows = list && list.length ? list : [null, null, null, null];
-            $('adminMatches').innerHTML = rows.map((m, i) => matchRowHtml(l, i, m)).join('');
-            matchCount = rows.length;
+        const wireCard = (card) => {
+            const fill = (selCls, inCls) => {
+                const inp = card.querySelector(inCls); const team = card.querySelector(selCls).value;
+                if (team && (inp.value.trim() === '' || inp.dataset.auto === '1')) { inp.value = rosterOf(team); inp.dataset.auto = '1'; }
+            };
+            card.querySelector('.m-home').addEventListener('change', () => fill('.m-home', '.m-hr'));
+            card.querySelector('.m-away').addEventListener('change', () => fill('.m-away', '.m-ar'));
+            card.querySelector('.m-hr').addEventListener('input', (e) => { e.target.dataset.auto = ''; });
+            card.querySelector('.m-ar').addEventListener('input', (e) => { e.target.dataset.auto = ''; });
+            card.querySelector('.m-qt').addEventListener('change', (e) => { card.querySelector('.m-q').style.display = e.target.checked ? '' : 'none'; });
         };
-        renderMatches(null);
-        $('adminRoundLeague').addEventListener('change', () => renderMatches(null));
-        $('adminAddMatch').addEventListener('click', () => {
-            if (matchCount >= 8) { toast('Maksymalnie 8 meczów w kolejce', 'error'); return; }
-            $('adminMatches').insertAdjacentHTML('beforeend', matchRowHtml($('adminRoundLeague').value, matchCount, null)); matchCount++;
+        area.querySelectorAll('.typer-mrow').forEach(wireCard);
+        if (!existing) $('edLeague').addEventListener('change', () => {
+            admin.league = $('edLeague').value; admin.edit = { id: null }; viewAdmin();
         });
-        $('adminRoundDate').addEventListener('change', () => { const ms = fromLocalInput($('adminRoundDate').value); if (ms !== null) $('adminRoundDeadline').value = toLocalInput(dayBefore2359(ms)); });
-        $('adminRoundSel').addEventListener('change', () => {
-            const r = state.rounds.find((x) => x.id === $('adminRoundSel').value);
-            if (!r) return;
-            $('adminRoundLeague').value = r.league; $('adminRoundNumber').value = r.number;
-            $('adminRoundDeadline').value = toLocalInput(r.deadline);
-            renderMatches(r.matches);
+        $('edAdd').addEventListener('click', () => {
+            if (area.querySelectorAll('.typer-mrow').length >= 8) { toast('Maksymalnie 8 meczów w kolejce', 'error'); return; }
+            $('edMatches').insertAdjacentHTML('beforeend', matchCardHtml(curLeague(), null));
+            wireCard($('edMatches').lastElementChild);
         });
-        $('adminSaveRound').addEventListener('click', async () => {
-            const matches = Array.from(body().querySelectorAll('.typer-mrow')).map((row) => ({
+        $('edCancel').addEventListener('click', () => { admin.edit = null; viewAdmin(); });
+        $('edSave').addEventListener('click', async () => {
+            const list = Array.from(area.querySelectorAll('.typer-mrow')).map((row) => ({
                 home: row.querySelector('.m-home').value, away: row.querySelector('.m-away').value,
-                homeRiders: csv(row.querySelector('.m-hr').value), awayRiders: csv(row.querySelector('.m-ar').value), question: row.querySelector('.m-q').value.trim(),
+                homeRiders: csv(row.querySelector('.m-hr').value), awayRiders: csv(row.querySelector('.m-ar').value),
+                question: row.querySelector('.m-qt').checked ? row.querySelector('.m-q').value.trim() : '',
             })).filter((m) => m.home || m.away);
-            if (!matches.length || matches.some((m) => !m.home || !m.away)) { toast('Wybierz gospodarza i gościa w każdym meczu', 'error'); return; }
-            const deadline = fromLocalInput($('adminRoundDeadline').value);
-            if (deadline === null) { toast('Ustaw termin typowania', 'error'); return; }
+            if (!list.length || list.some((m) => !m.home || !m.away)) { toast('W każdym meczu wybierz gospodarza i gościa', 'error'); return; }
+            const deadline = fromLocalInput($('edDeadline').value);
+            if (deadline === null) { toast('Podaj datę pierwszego meczu albo termin typowania', 'error'); return; }
+            const btn = $('edSave'); btn.disabled = true;
             try {
-                await call('typerAdminSaveRound', { league: $('adminRoundLeague').value, number: Number($('adminRoundNumber').value), deadline, matches });
-                await refresh(); toast('Zapisano kolejkę ✔', 'success'); viewAdmin();
-            } catch (e) { toast(errText(e), 'error'); }
+                await call('typerAdminSaveRound', { league: curLeague(), number: Number($('edNumber').value), deadline, matches: list });
+                await refresh(); admin.league = curLeague(); admin.edit = null; toast('Zapisano kolejkę ✔', 'success'); viewAdmin();
+            } catch (e) { toast(errText(e), 'error'); btn.disabled = false; }
         });
-        $('adminDeleteRound').addEventListener('click', async () => {
-            const id = $('adminRoundSel').value;
-            if (!id) { toast('Wybierz kolejkę do usunięcia', 'error'); return; }
-            if (!confirm('Usunąć kolejkę wraz z typami graczy i punktami?')) return;
-            try { await call('typerAdminDeleteRound', { roundId: id }); await refresh(); toast('Usunięto kolejkę', 'success'); viewAdmin(); }
-            catch (e) { toast(errText(e), 'error'); }
-        });
+    }
 
-        // --- wyniki ---
-        $('adminResSel').addEventListener('change', () => {
-            const r = state.rounds.find((x) => x.id === $('adminResSel').value);
-            const rowsEl = $('adminResRows'); const saveBtn = $('adminSaveResults');
-            if (!r) { rowsEl.innerHTML = ''; saveBtn.style.display = 'none'; return; }
-            const checks = (cls, riders, sel) => riders.map((n) => `<label class="typer-check"><input type="checkbox" class="${cls}" value="${esc(n)}" ${sel.includes(n) ? 'checked' : ''}> ${esc(n)}</label>`).join('');
-            rowsEl.innerHTML = r.matches.map((m) => `<div class="typer-res" data-id="${m.id}">
+    // ---- zakładka WYNIKI ----
+    function adminResults(area) {
+        if (!state.rounds.length) { area.innerHTML = '<div class="typer-empty">Najpierw dodaj kolejkę w zakładce KOLEJKI.</div>'; return; }
+        if (!admin.resId || !state.rounds.some((r) => r.id === admin.resId)) {
+            const pending = state.rounds.filter((r) => !r.resultsEntered && nowMs() > r.deadline)[0];
+            admin.resId = (pending || state.rounds[state.rounds.length - 1]).id;
+        }
+        const round = state.rounds.find((r) => r.id === admin.resId);
+        const opts = state.rounds.map((r) => `<option value="${r.id}" ${r.id === round.id ? 'selected' : ''}>${esc(LEAGUE_LABELS[r.league])} - kolejka ${r.number}${r.resultsEntered ? ' ✔' : ''}</option>`).join('');
+        const chips = (side, riders, sel) => riders.map((n) => `<button type="button" class="typer-chip${sel.includes(n) ? ' sel' : ''}" data-side="${side}" data-name="${esc(n)}">${esc(n)}</button>`).join('');
+        const cards = round.matches.map((m) => `
+            <div class="typer-res" data-id="${m.id}">
                 <div class="typer-resline"><span>${esc(m.homeShort || m.home)}</span><input class="r-h" type="number" min="0" max="90" value="${m.homeScore === null ? '' : m.homeScore}"><b>:</b><input class="r-a" type="number" min="0" max="90" value="${m.awayScore === null ? '' : m.awayScore}"><span>${esc(m.awayShort || m.away)}</span></div>
-                ${m.homeRiders.length ? `<div class="typer-resleaders"><b>Lider ${esc(m.homeShort || m.home)}:</b> ${checks('r-hl', m.homeRiders, m.homeLeaders)}</div>` : ''}
-                ${m.awayRiders.length ? `<div class="typer-resleaders"><b>Lider ${esc(m.awayShort || m.away)}:</b> ${checks('r-al', m.awayRiders, m.awayLeaders)}</div>` : ''}
-                ${m.question ? `<div class="typer-resleaders"><b>${esc(m.question)}</b> <select class="r-ans"><option value="">brak</option><option value="yes" ${m.answer === 'yes' ? 'selected' : ''}>TAK</option><option value="no" ${m.answer === 'no' ? 'selected' : ''}>NIE</option></select></div>` : ''}
-                </div>`).join('');
-            saveBtn.style.display = 'block';
-        });
-        $('adminSaveResults').addEventListener('click', async () => {
-            const results = Array.from(body().querySelectorAll('.typer-res')).map((row) => {
+                ${m.homeRiders.length ? `<div class="typer-chiprow"><b>Lider ${esc(m.homeShort || m.home)}:</b>${chips('h', m.homeRiders, m.homeLeaders)}</div>` : ''}
+                ${m.awayRiders.length ? `<div class="typer-chiprow"><b>Lider ${esc(m.awayShort || m.away)}:</b>${chips('a', m.awayRiders, m.awayLeaders)}</div>` : ''}
+                ${m.question ? `<div class="typer-chiprow"><b>${esc(m.question)}</b><button type="button" class="typer-chip${m.answer === 'yes' ? ' sel' : ''}" data-ans="yes">TAK</button><button type="button" class="typer-chip${m.answer === 'no' ? ' sel' : ''}" data-ans="no">NIE</button></div>` : ''}
+            </div>`).join('');
+        area.innerHTML = `
+            <label>Kolejka<select id="resSel">${opts}</select></label>
+            <div class="typer-hint">Wpisz wynik, kliknij zawodników z największą liczbą punktów (przy remisie punktów możesz zaznaczyć kilku) i odpowiedź na pytanie. Zapis od razu przelicza punkty graczy.</div>
+            ${cards}
+            <button class="typer-save" id="resSave" type="button">ZAPISZ WYNIKI I PRZELICZ PUNKTY</button>`;
+        area.querySelector('#resSel').addEventListener('change', (e) => { admin.resId = e.target.value; viewAdmin(); });
+        area.querySelectorAll('.typer-chip').forEach((chip) => chip.addEventListener('click', () => {
+            if (chip.dataset.ans) { const was = chip.classList.contains('sel'); chip.parentNode.querySelectorAll('[data-ans]').forEach((x) => x.classList.remove('sel')); if (!was) chip.classList.add('sel'); }
+            else chip.classList.toggle('sel');
+        }));
+        area.querySelector('#resSave').addEventListener('click', async () => {
+            const results = Array.from(area.querySelectorAll('.typer-res')).map((row) => {
                 const h = row.querySelector('.r-h').value, a = row.querySelector('.r-a').value;
-                const ans = row.querySelector('.r-ans');
+                const ans = row.querySelector('[data-ans].sel');
                 return {
                     id: row.dataset.id, homeScore: h === '' ? null : Number(h), awayScore: a === '' ? null : Number(a),
-                    homeLeaders: Array.from(row.querySelectorAll('.r-hl:checked')).map((x) => x.value),
-                    awayLeaders: Array.from(row.querySelectorAll('.r-al:checked')).map((x) => x.value),
-                    answer: ans && ans.value ? ans.value : null,
+                    homeLeaders: Array.from(row.querySelectorAll('[data-side="h"].sel')).map((x) => x.dataset.name),
+                    awayLeaders: Array.from(row.querySelectorAll('[data-side="a"].sel')).map((x) => x.dataset.name),
+                    answer: ans ? ans.dataset.ans : null,
                 };
             });
-            try { const r = await call('typerAdminSaveResults', { roundId: $('adminResSel').value, results }); await refresh(); toast(`Zapisano wyniki, przeliczono graczy: ${r.scoredUsers} ✔`, 'success'); }
-            catch (e) { toast(errText(e), 'error'); }
+            const btn = area.querySelector('#resSave'); btn.disabled = true;
+            try { const r = await call('typerAdminSaveResults', { roundId: round.id, results }); await refresh(); renderLeft(); toast(`Zapisano wyniki, przeliczono graczy: ${r.scoredUsers} ✔`, 'success'); viewAdmin(); }
+            catch (e) { toast(errText(e), 'error'); btn.disabled = false; }
         });
+    }
 
-        // --- koniec sezonu ---
-        $('adminFinalize').addEventListener('click', async () => {
+    // ---- zakładka KONIEC SEZONU ----
+    function adminSeason(area) {
+        const c = state.config;
+        const leagues = LEAGUE_ORDER.filter((l) => (c.teams[l] || []).length);
+        area.innerHTML = `
+            <div class="typer-info">Ułóż <b>końcowe tabele</b> lig (przeciągnij drużyny) i kliknij przycisk na dole. Punkty za typy sezonu zostaną przeliczone wszystkim graczom.${c.seasonFinalized ? '<br><b>Sezon był już zakończony</b> - ponowne zapisanie przeliczy punkty od nowa.' : ''}</div>
+            ${leagues.map((l) => `<div class="typer-league"><h3>${esc(LEAGUE_LABELS[l])}</h3>${listHtml(l, (c.finalStandings && c.finalStandings[l]) || c.teams[l].map((x) => x.name), c.teams[l], false, null)}</div>`).join('') || '<div class="typer-empty">Najpierw ustaw drużyny w zakładce USTAWIENIA.</div>'}
+            <button class="typer-save" id="finBtn" type="button">ZAKOŃCZ SEZON I PRZELICZ PUNKTY</button>`;
+        area.querySelectorAll('.typer-sortable').forEach((ul) => makeSortable(ul));
+        area.querySelector('#finBtn').addEventListener('click', async () => {
             if (!confirm('Zakończyć sezon i przeliczyć punkty za typy sezonu?')) return;
             const standings = {};
-            body().querySelectorAll('details:nth-of-type(4) .typer-sortable').forEach((ul) => { standings[ul.dataset.league] = readOrder(ul); });
-            try { const r = await call('typerAdminFinalizeSeason', { standings }); await refresh(); toast(`Sezon zakończony, przeliczono graczy: ${r.scoredUsers} ✔`, 'success'); }
+            area.querySelectorAll('.typer-sortable').forEach((ul) => { standings[ul.dataset.league] = readOrder(ul); });
+            try { const r = await call('typerAdminFinalizeSeason', { standings }); await refresh(); toast(`Sezon zakończony, przeliczono graczy: ${r.scoredUsers} ✔`, 'success'); viewAdmin(); }
             catch (e) { toast(errText(e), 'error'); }
         });
-        $('adminOverview').addEventListener('click', async () => {
+    }
+
+    // ---- zakładka USTAWIENIA ----
+    function adminSettings(area) {
+        const c = state.config;
+        const teamsArea = (l) => `<label>${esc(LEAGUE_LABELS[l])} (jedna drużyna w wierszu: Nazwa | SKR)<textarea id="st_${l}" rows="8">${esc(teamLines(c.teams[l]))}</textarea></label>`;
+        area.innerHTML = `
+            <div class="typer-row"><label>Nazwa sezonu<input id="stName" value="${esc(c.seasonName)}"></label>
+            <label>Termin typowania sezonu<input id="stDeadline" type="datetime-local" step="1" value="${toLocalInput(c.seasonDeadline)}"></label></div>
+            <label class="typer-check"><input type="checkbox" id="stPublic" ${c.publicBeta ? 'checked' : ''}> Typer otwarty dla wszystkich graczy (poza betą)</label>
+            ${LEAGUE_ORDER.map(teamsArea).join('')}
+            <button class="typer-save" id="stSave" type="button">ZAPISZ USTAWIENIA</button>
+            <div class="typer-row" style="margin-top:12px"><button class="typer-small" id="stStats" type="button">Pokaż statystyki</button></div>
+            <pre id="stOut" class="typer-pre"></pre>`;
+        const $ = (id) => area.querySelector('#' + id);
+        $('stSave').addEventListener('click', async () => {
+            const teams = {}; LEAGUE_ORDER.forEach((l) => { teams[l] = parseTeams($('st_' + l).value); });
+            const dl = fromLocalInput($('stDeadline').value);
+            if (dl === null) { toast('Ustaw termin typowania sezonu', 'error'); return; }
+            try { await call('typerAdminSaveConfig', { seasonName: $('stName').value, seasonDeadline: dl, teams, publicBeta: $('stPublic').checked }); await refresh(); toast('Zapisano ustawienia ✔', 'success'); viewAdmin(); }
+            catch (e) { toast(errText(e), 'error'); }
+        });
+        $('stStats').addEventListener('click', async () => {
             try {
                 const r = await call('typerAdminOverview');
-                $('adminOverviewOut').textContent = `Uczestnicy: ${r.participants} (pula ${r.prize} zł)\nTypy sezonu: ${r.seasonPicks} (nieaktualnych po zmianie drużyn: ${r.stalePicks})\n` + Object.entries(r.roundPicks).map(([k, v]) => `${k}: ${v}`).join('\n');
+                $('stOut').textContent = `Uczestnicy: ${r.participants} (pula ${r.prize} zł)\nTypy sezonu: ${r.seasonPicks} (nieaktualnych po zmianie drużyn: ${r.stalePicks})\n` + Object.entries(r.roundPicks).map(([k, v]) => `${k}: ${v} typów`).join('\n');
             } catch (e) { toast(errText(e), 'error'); }
         });
     }
