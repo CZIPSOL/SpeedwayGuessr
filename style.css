@@ -5248,3 +5248,21 @@ body.seasonal-advent .menu-discord-btn {
     .typer-home-grid { grid-template-columns: 1fr; }
     .typer-nav-active { transform: none; }
 }
+
+/* ===== TYPER v4: podium, statystyki, JSON, szczegóły ===== */
+.typer-podium-row { display: grid !important; grid-template-columns: 86px 1fr; gap: 10px; align-items: center; margin-top: 8px; }
+.typer-podium-place { font-size: 13px; font-weight: 900; color: var(--accent); }
+.typer-body select, .typer-body textarea.typer-json { background: rgba(0, 0, 0, 0.35); color: #fff; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 8px; padding: 8px 10px; font-size: 13px; font-family: inherit; box-sizing: border-box; }
+.typer-podium-row select { width: 100%; }
+.typer-json { width: 100%; margin-top: 10px; font-family: Consolas, monospace !important; font-size: 11px !important; line-height: 1.4; resize: vertical; }
+.typer-chip.warn { border-color: rgba(255, 140, 0, 0.6); color: #ffb347; }
+.typer-chip.warn.sel { background: linear-gradient(135deg, #ff9a1a, #ff6b3d); color: #1a0d00; }
+.typer-details { border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 12px; padding: 4px 12px 12px; margin: 10px 0; background: rgba(255, 255, 255, 0.03); }
+.typer-details summary { cursor: pointer; font-weight: 900; font-size: 13px; padding: 10px 0; color: var(--accent); }
+.typer-stats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; margin-bottom: 8px; }
+.typer-stat { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 12px; padding: 10px 6px; }
+.typer-stat span { font-size: 10px; font-weight: 800; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.4px; }
+.typer-stat b { font-size: 22px; font-weight: 900; color: #fff; }
+.typer-stat small { font-size: 10px; color: var(--text-dim); margin-top: 2px; }
+.typer-tabs { overflow-x: auto; }
+#adminContent .typer-details input:not([type="checkbox"]), #adminContent .typer-details textarea, #adminContent .typer-details select { width: 100%; box-sizing: border-box; }
